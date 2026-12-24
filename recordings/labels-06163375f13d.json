@@ -1,0 +1,93 @@
+{
+ "job": "labels",
+ "think": true,
+ "seconds": 34.0,
+ "tokens": 945,
+ "prompt": "These words already have a meaning:\n\n  amount (money): The total the member is asked to pay for this billing period.\n  due_date (date): The date by which this invoice must be paid.\n  billing_period (period): The first day of the service period this invoice covers. The last day of the service period this invoice covers.\n  invoice_number (string): The reference number written on the invoice itself.\n  connection.opened_on (date): The day the connection between the member and the vendor was opened.\n  connection.account_number (masked_ref): The account number the member is known by at the vendor; some vendors prefix it with letters instead of using plain digits.\n  connection.member.full_name (person_name): The member's own name as it is written down.\n  connection.member.mobile_number (string): The member's mobile phone number, kept as typed; some members have none on file.\n  connection.vendor.vendor_name (string): The trading name of the service provider company.\n  connection.vendor.service_category (enum): The type of service the provider supplies.\n\nEach document in a folder is one Invoice. All documents of one layout, \"Electricity bill\", print these labels:\n\n  Heading: KAVERI VOLT ELECTRICITY SUPPLY COMPANY LIMITED\n  Consumer name: Mrs. Leela Rao, Mrs. Anita Rao\n  Billing period: 01-10-2026 to 31-10-2026, 01-11-2026 to 30-11-2026\n  Account ID: 4417 230 562, 4417 229 118\n  Units consumed: 118 kWh, 182 kWh, 214 kWh\n  Bill number: KV-2610-0562, KV-2611-0562, KV-2610-9118\n  Due date: 15-11-2026, 15-12-2026\n  Energy charges: 758.40, 1,168.00, 1,407.20\n  Fixed charges: 113.76, 175.20, 211.08\n  Electricity tax: 75.84, 116.80, 140.72\n  Previous balance: Rs. 0.00\n  Net amount payable: Rs. 948.00, Rs. 1,460.00, Rs. 1,759.00\n\nFor each label pick the word that means the same thing.\n- Prefer a word that exists. Pick \"new\" only for a fact about the Invoice that no word covers and that people would ask about.\n- Pick \"skip\" for a part of a sum, a detail of the product, or anything nobody would ask about.\n- If you pick \"new\", give new_word (lower_snake_case, understandable alone), new_type and meaning. Otherwise leave them empty.\nTypes: string (a name or a short text), int (a whole number), decimal (a measured number, it may have a unit), date (one day), money (an amount, with its currency), period (a first and a last day), masked_ref (an account, card or customer number, only the last four digits are kept), person_name (the name of a human)",
+ "reply": {
+  "Heading": {
+   "why": "connection.vendor.vendor_name",
+   "word": "connection.vendor.vendor_name",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  },
+  "Consumer name": {
+   "why": "connection.member.full_name",
+   "word": "connection.member.full_name",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  },
+  "Billing period": {
+   "why": "billing_period",
+   "word": "billing_period",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  },
+  "Account ID": {
+   "why": "connection.account_number",
+   "word": "connection.account_number",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  },
+  "Units consumed": {
+   "why": "skip",
+   "word": "skip",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  },
+  "Bill number": {
+   "why": "invoice_number",
+   "word": "invoice_number",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  },
+  "Due date": {
+   "why": "due_date",
+   "word": "due_date",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  },
+  "Energy charges": {
+   "why": "skip",
+   "word": "skip",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  },
+  "Fixed charges": {
+   "why": "skip",
+   "word": "skip",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  },
+  "Electricity tax": {
+   "why": "skip",
+   "word": "skip",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  },
+  "Previous balance": {
+   "why": "skip",
+   "word": "skip",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  },
+  "Net amount payable": {
+   "why": "amount",
+   "word": "amount",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  }
+ }
+}

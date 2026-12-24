@@ -1,0 +1,72 @@
+{
+ "job": "labels",
+ "think": true,
+ "seconds": 44.3,
+ "tokens": 1386,
+ "prompt": "These words already have a meaning:\n\n  amount (money): The total the member is asked to pay for this billing period.\n  due_date (date): The date by which this invoice must be paid.\n  billing_period (period): The first day of the service period this invoice covers. The last day of the service period this invoice covers.\n  invoice_number (string): The reference number written on the invoice itself.\n  connection.opened_on (date): The day the connection between the member and the vendor was opened.\n  connection.account_number (masked_ref): The account number the member is known by at the vendor; some vendors prefix it with letters instead of using plain digits.\n  connection.member.full_name (person_name): The member's own name as it is written down.\n  connection.member.mobile_number (string): The member's mobile phone number, kept as typed; some members have none on file.\n  connection.vendor.vendor_name (string): The trading name of the service provider company.\n  connection.vendor.service_category (enum): The type of service the provider supplies.\n\nEach document in a folder is one Invoice. All documents of one layout, \"Piped gas bill\", print these labels:\n\n  Heading: TULSI GAS\n  Name: LEELA RAO\n  BP number: 70031882\n  Bill no: TG-2609-1882, TG-2610-1882\n  Period: 1 Sep 2026 to 30 Sep 2026, 1 Oct 2026 to 31 Oct 2026\n  Gas used: 10.6 SCM, 10.3 SCM\n  Current charges: 512.00, 498.00\n  Amount to pay: Rs. 512.00, Rs. 498.00\n  Pay by: 18 Oct 2026, 18 Nov 2026\n\nFor each label pick the word that means the same thing.\n- Prefer a word that exists. Pick \"new\" only for a fact about the Invoice that no word covers and that people would ask about.\n- Pick \"skip\" for a part of a sum, a detail of the product, or anything nobody would ask about.\n- If you pick \"new\", give new_word (lower_snake_case, understandable alone), new_type and meaning. Otherwise leave them empty.\nTypes: string (a name or a short text), int (a whole number), decimal (a measured number, it may have a unit), date (one day), money (an amount, with its currency), period (a first and a last day), masked_ref (an account, card or customer number, only the last four digits are kept), person_name (the name of a human)",
+ "reply": {
+  "Heading": {
+   "why": "TULSI GAS is the trading name of the service provider company.",
+   "word": "connection.vendor.vendor_name",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  },
+  "Name": {
+   "why": "LEELA RAO is the member's own name as written down.",
+   "word": "connection.member.full_name",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  },
+  "BP number": {
+   "why": "70031882 is the account number the member is known by at the vendor.",
+   "word": "connection.account_number",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  },
+  "Bill no": {
+   "why": "TG-2609-1882 is the reference number printed on the invoice itself.",
+   "word": "invoice_number",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  },
+  "Period": {
+   "why": "1 Sep 2026 to 30 Sep 2026 is the first and last day of the service period the invoice covers.",
+   "word": "billing_period",
+   "new_word": "",
+   "new_type": "period",
+   "meaning": ""
+  },
+  "Gas used": {
+   "why": "The quantity of gas consumed in the period is a fact about the invoice that no existing word covers and that people ask about.",
+   "word": "new",
+   "new_word": "gas_consumed",
+   "new_type": "decimal",
+   "meaning": "The amount of gas the member used during this billing period, measured in standard cubic metres (SCM)."
+  },
+  "Current charges": {
+   "why": "This is one part of the total on the invoice, not the total itself.",
+   "word": "skip",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  },
+  "Amount to pay": {
+   "why": "Rs. 512.00 is the total the member is asked to pay for this billing period.",
+   "word": "amount",
+   "new_word": "",
+   "new_type": "money",
+   "meaning": ""
+  },
+  "Pay by": {
+   "why": "18 Oct 2026 is the date by which the invoice must be paid.",
+   "word": "due_date",
+   "new_word": "",
+   "new_type": "date",
+   "meaning": ""
+  }
+ }
+}

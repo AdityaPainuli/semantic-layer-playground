@@ -1,0 +1,383 @@
+{
+  "schema": "semlayer.pack/v1",
+  "kind": "domain",
+  "id": "household-bills",
+  "version": "1.1.0",
+  "title": "Household bills",
+  "description": "What the words mean. Holds no table, column or label.",
+  "body": {
+    "classes": {
+      "Member": {
+        "refs": {},
+        "fields": {
+          "full_name": {
+            "type": "person_name",
+            "required": true,
+            "description": "The member's own name as it is written down."
+          },
+          "mobile_number": {
+            "type": "string",
+            "description": "The member's mobile phone number, kept as typed; some members have none on file."
+          },
+          "full_name_norm": {
+            "type": "string",
+            "derived": {
+              "fn": "name_norm@1",
+              "args": [
+                {
+                  "path": "full_name"
+                }
+              ]
+            }
+          }
+        },
+        "identity": {
+          "key": [
+            "full_name_norm"
+          ]
+        },
+        "description": "A person registered in the system."
+      },
+      "Vendor": {
+        "refs": {},
+        "fields": {
+          "vendor_name": {
+            "type": "string",
+            "required": true,
+            "description": "The trading name of the service provider company."
+          },
+          "service_category": {
+            "type": "enum",
+            "values": [
+              "electricity",
+              "gas",
+              "mobile",
+              "network",
+              "other",
+              "water"
+            ],
+            "description": "The type of service the provider supplies."
+          },
+          "canonical_vendor_name": {
+            "type": "string",
+            "derived": {
+              "fn": "alias_canonical@1",
+              "args": [
+                {
+                  "path": "vendor_name"
+                }
+              ]
+            }
+          }
+        },
+        "identity": {
+          "key": [
+            "canonical_vendor_name"
+          ]
+        },
+        "description": "A service provider company."
+      },
+      "Invoice": {
+        "refs": {
+          "connection": {
+            "relation": "INVOICE_CONNECTION"
+          }
+        },
+        "fields": {
+          "amount": {
+            "type": "money",
+            "required": true,
+            "description": "The total the member is asked to pay for this billing period."
+          },
+          "due_date": {
+            "type": "date",
+            "description": "The date by which this invoice must be paid."
+          },
+          "units_used": {
+            "type": "decimal",
+            "description": "How much electricity was used in the billing period."
+          },
+          "gas_consumed": {
+            "type": "decimal",
+            "description": "The amount of gas the member used during this billing period, measured in standard cubic metres (SCM)."
+          },
+          "billing_period": {
+            "type": "period",
+            "required": true,
+            "description": "The first day of the service period this invoice covers. The last day of the service period this invoice covers."
+          },
+          "invoice_number": {
+            "type": "string",
+            "description": "The reference number written on the invoice itself."
+          }
+        },
+        "identity": {
+          "key": [
+            "connection",
+            "billing_period"
+          ]
+        },
+        "description": "A single invoice issued for a billing period on a connection."
+      },
+      "Payment": {
+        "refs": {
+          "member": {
+            "relation": "PAYMENT_MEMBER"
+          },
+          "vendor": {
+            "relation": "PAYMENT_VENDOR"
+          }
+        },
+        "fields": {
+          "amount": {
+            "type": "money",
+            "description": "How much money the payment was for."
+          },
+          "paid_on": {
+            "type": "date",
+            "description": "The day the payment was made."
+          },
+          "invoice_number": {
+            "type": "string",
+            "description": "The invoice for a billing period that this payment was applied to; empty when the payment was not matched to a bill."
+          },
+          "payment_method": {
+            "type": "enum",
+            "values": [
+              "card",
+              "cash",
+              "upi"
+            ],
+            "description": "The way the payment was handed over to the vendor."
+          }
+        },
+        "identity": {
+          "key": []
+        },
+        "description": "A single payment made by a member to a vendor."
+      },
+      "Connection": {
+        "refs": {
+          "member": {
+            "relation": "CONNECTION_MEMBER"
+          },
+          "vendor": {
+            "relation": "CONNECTION_VENDOR"
+          }
+        },
+        "fields": {
+          "opened_on": {
+            "type": "date",
+            "description": "The day the connection between the member and the vendor was opened."
+          },
+          "account_number": {
+            "type": "masked_ref",
+            "required": true,
+            "description": "The account number the member is known by at the vendor; some vendors prefix it with letters instead of using plain digits."
+          }
+        },
+        "identity": {
+          "key": [
+            "vendor",
+            "account_number"
+          ]
+        },
+        "description": "A service account linking a member to a vendor."
+      }
+    },
+    "metrics": {
+      "open_amount": {
+        "of": "Invoice",
+        "type": "money",
+        "value": {
+          "op": "sub",
+          "args": [
+            {
+              "path": "amount"
+            },
+            {
+              "op": "sum",
+              "via": "SETTLES",
+              "args": [
+                {
+                  "path": "amount"
+                }
+              ]
+            }
+          ]
+        },
+        "description": "The part of the invoice total that the payments recorded against it have not covered yet."
+      }
+    },
+    "relations": [
+      {
+        "to": "Vendor",
+        "card": "many_to_one",
+        "from": "Connection",
+        "name": "CONNECTION_VENDOR"
+      },
+      {
+        "to": "Member",
+        "card": "many_to_one",
+        "from": "Connection",
+        "name": "CONNECTION_MEMBER"
+      },
+      {
+        "to": "Connection",
+        "card": "many_to_one",
+        "from": "Invoice",
+        "name": "INVOICE_CONNECTION"
+      },
+      {
+        "to": "Vendor",
+        "card": "many_to_one",
+        "from": "Payment",
+        "name": "PAYMENT_VENDOR"
+      },
+      {
+        "to": "Member",
+        "card": "many_to_one",
+        "from": "Payment",
+        "name": "PAYMENT_MEMBER"
+      },
+      {
+        "to": "Invoice",
+        "card": "many_to_one",
+        "from": "Payment",
+        "name": "SETTLES",
+        "if_several": "closest",
+        "match_steps": [
+          {
+            "name": "the same number is written on it",
+            "match": [
+              {
+                "to": "connection.vendor",
+                "from": "vendor"
+              },
+              {
+                "to": "invoice_number",
+                "from": "invoice_number"
+              }
+            ]
+          },
+          {
+            "name": "every fact agrees",
+            "match": [
+              {
+                "to": "connection.vendor",
+                "from": "vendor"
+              },
+              {
+                "to": "connection.member",
+                "from": "member"
+              },
+              {
+                "to": "amount",
+                "from": "amount"
+              },
+              {
+                "to": "due_date",
+                "from": "paid_on",
+                "within_days": 14
+              }
+            ]
+          },
+          {
+            "name": "the same amount, from someone else",
+            "match": [
+              {
+                "to": "connection.vendor",
+                "from": "vendor"
+              },
+              {
+                "to": "amount",
+                "from": "amount"
+              },
+              {
+                "to": "due_date",
+                "from": "paid_on",
+                "within_days": 14
+              }
+            ]
+          },
+          {
+            "name": "a part of the amount",
+            "match": [
+              {
+                "to": "connection.vendor",
+                "from": "vendor"
+              },
+              {
+                "to": "connection.member",
+                "from": "member"
+              },
+              {
+                "to": "amount",
+                "from": "amount",
+                "test": "lt"
+              },
+              {
+                "to": "due_date",
+                "from": "paid_on",
+                "within_days": 14
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "vocabulary": {
+      "aliases": {
+        "Vendor": {
+          "Kaveri Volt": [
+            "KAVERI VOLT ELECTRICITY SUPPLY COMPANY LIMITED"
+          ],
+          "Skylark Mobile": [
+            "Skylark Mobile Ltd."
+          ],
+          "Nimbus Fibernet": [
+            "Nimbus Fibernet Pvt. Ltd."
+          ]
+        }
+      },
+      "glossary": [
+        {
+          "of": "Invoice",
+          "term": "unpaid",
+          "tests": [
+            {
+              "path": "open_amount",
+              "test": "above",
+              "value": "0"
+            }
+          ],
+          "definition": "open amount is above zero, whatever the date"
+        },
+        {
+          "of": "Invoice",
+          "term": "overdue",
+          "tests": [
+            {
+              "path": "open_amount",
+              "test": "above",
+              "value": "0"
+            },
+            {
+              "path": "due_date",
+              "test": "before",
+              "value": "today"
+            }
+          ],
+          "definition": "open amount is above zero, and due date is before today. Not everything unpaid is overdue"
+        }
+      ]
+    },
+    "document_kinds": {
+      "invoice": {
+        "class": "Invoice"
+      }
+    }
+  },
+  "requires": [],
+  "publisher": "org:home"
+}

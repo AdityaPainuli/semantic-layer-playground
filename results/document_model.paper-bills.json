@@ -1,0 +1,187 @@
+{
+  "schema": "semlayer.pack/v1",
+  "kind": "document_model",
+  "id": "paper-bills",
+  "version": "1.0.0",
+  "title": "Mapping of paper-bills",
+  "description": "Where each word is printed in this source.",
+  "body": {
+    "read": "on_change",
+    "trust": 3,
+    "detect": {
+      "titles": [
+        "Electricity bill",
+        "Tax invoice",
+        "Monthly statement",
+        "Piped gas bill"
+      ],
+      "phrases": [
+        "Account ID",
+        "Amount payable",
+        "Amount to pay",
+        "BP number",
+        "Bill for",
+        "Bill no",
+        "Bill number",
+        "Bill period",
+        "Billing period",
+        "Consumer name",
+        "Customer ID",
+        "Due date",
+        "Gas used",
+        "Invoice no.",
+        "Name",
+        "Net amount payable",
+        "Pay before",
+        "Pay by",
+        "Period",
+        "Relationship number",
+        "Service period",
+        "Subscriber",
+        "Total due",
+        "Units consumed"
+      ],
+      "min_score": 4
+    },
+    "fields": {
+      "invoice.amount": {
+        "labels": [
+          "Net amount payable",
+          "Amount payable",
+          "Total due",
+          "Amount to pay"
+        ]
+      },
+      "invoice.due_date": {
+        "labels": [
+          "Due date",
+          "Pay before",
+          "Pay by"
+        ]
+      },
+      "member.full_name": {
+        "labels": [
+          "Consumer name",
+          "Subscriber",
+          "Bill for",
+          "Name"
+        ]
+      },
+      "invoice.units_used": {
+        "labels": [
+          "Units consumed"
+        ]
+      },
+      "vendor.vendor_name": {
+        "pattern": "\\A(?P<value>[^\\n]+)"
+      },
+      "invoice.gas_consumed": {
+        "labels": [
+          "Gas used"
+        ]
+      },
+      "invoice.billing_period": {
+        "labels": [
+          "Billing period",
+          "Service period",
+          "Bill period",
+          "Period"
+        ]
+      },
+      "invoice.invoice_number": {
+        "labels": [
+          "Bill number",
+          "Invoice no.",
+          "Bill no"
+        ]
+      },
+      "connection.account_number": {
+        "mask": true,
+        "labels": [
+          "Account ID",
+          "Customer ID",
+          "Relationship number",
+          "BP number"
+        ]
+      }
+    },
+    "locale": {
+      "currency": "INR",
+      "date_order": "DMY"
+    },
+    "reader": {
+      "engine": "reader.pdf_text@1"
+    },
+    "source": "paper-bills",
+    "verify": {
+      "unverified": "held",
+      "value_on_page": true,
+      "currency_guard": true
+    },
+    "layouts": [
+      {
+        "title": "Monthly statement",
+        "value": "below"
+      }
+    ],
+    "quality": {
+      "gate": {
+        "field_accuracy": 100
+      },
+      "sources": {
+        "holdout": [
+          "kaveri-9118-2026-11.pdf",
+          "nimbus-4417-2026-12.pdf",
+          "skylark-2277-2026-12.pdf",
+          "tulsi-1882-2026-11.pdf"
+        ],
+        "training": [
+          "kaveri-0562-2026-10.pdf",
+          "kaveri-0562-2026-11.pdf",
+          "kaveri-9118-2026-10.pdf",
+          "nimbus-4417-2026-10.pdf",
+          "nimbus-4417-2026-11.pdf",
+          "skylark-1907-2026-12.pdf",
+          "skylark-2277-2026-10.pdf",
+          "skylark-2277-2026-11.pdf",
+          "tulsi-1882-2026-09.pdf",
+          "tulsi-1882-2026-10.pdf"
+        ]
+      }
+    },
+    "records": {
+      "member": {
+        "class": "Member"
+      },
+      "vendor": {
+        "class": "Vendor"
+      },
+      "invoice": {
+        "root": true,
+        "class": "Invoice",
+        "links": {
+          "connection": "connection"
+        }
+      },
+      "connection": {
+        "class": "Connection",
+        "links": {
+          "member": "member",
+          "vendor": "vendor"
+        }
+      }
+    },
+    "not_mapped": {
+      "Payment": "not printed on these documents",
+      "Connection.opened_on": "not printed on these documents",
+      "Member.mobile_number": "not printed on these documents",
+      "Vendor.service_category": "not printed on these documents"
+    },
+    "document_kind": "invoice",
+    "max_data_class": "personal"
+  },
+  "requires": [
+    "domain:household-bills@^1"
+  ],
+  "publisher": "org:home"
+}

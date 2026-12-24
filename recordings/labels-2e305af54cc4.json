@@ -1,0 +1,65 @@
+{
+ "job": "labels",
+ "think": true,
+ "seconds": 24.1,
+ "tokens": 607,
+ "prompt": "These words already have a meaning:\n\n  amount (money): The total the member is asked to pay for this billing period.\n  due_date (date): The date by which this invoice must be paid.\n  billing_period (period): The first day of the service period this invoice covers. The last day of the service period this invoice covers.\n  invoice_number (string): The reference number written on the invoice itself.\n  connection.opened_on (date): The day the connection between the member and the vendor was opened.\n  connection.account_number (masked_ref): The account number the member is known by at the vendor; some vendors prefix it with letters instead of using plain digits.\n  connection.member.full_name (person_name): The member's own name as it is written down.\n  connection.member.mobile_number (string): The member's mobile phone number, kept as typed; some members have none on file.\n  connection.vendor.vendor_name (string): The trading name of the service provider company.\n  connection.vendor.service_category (enum): The type of service the provider supplies.\n\nEach document in a folder is one Invoice. All documents of one layout, \"Monthly statement\", print these labels:\n\n  Heading: Skylark Mobile Ltd.\n  Bill for: Anita Rao, Vikram Rao\n  Relationship number: XXXXXX1907, XXXXXX2277\n  Bill period: 07 Nov 2026 - 06 Dec 2026, 07 Sep 2026 - 06 Oct 2026, 07 Oct 2026 - 06 Nov 2026\n  Due date: 26 Dec 2026, 26 Oct 2026, 26 Nov 2026\n  Total due: Rs. 589.00, Rs. 399.00\n  Plan charges: 499.18, 338.15\n  GST: 89.82, 60.85\n\nFor each label pick the word that means the same thing.\n- Prefer a word that exists. Pick \"new\" only for a fact about the Invoice that no word covers and that people would ask about.\n- Pick \"skip\" for a part of a sum, a detail of the product, or anything nobody would ask about.\n- If you pick \"new\", give new_word (lower_snake_case, understandable alone), new_type and meaning. Otherwise leave them empty.\nTypes: string (a name or a short text), int (a whole number), decimal (a measured number, it may have a unit), date (one day), money (an amount, with its currency), period (a first and a last day), masked_ref (an account, card or customer number, only the last four digits are kept), person_name (the name of a human)",
+ "reply": {
+  "Heading": {
+   "why": "connection.vendor.vendor_name",
+   "word": "connection.vendor.vendor_name",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  },
+  "Bill for": {
+   "why": "connection.member.full_name",
+   "word": "connection.member.full_name",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  },
+  "Relationship number": {
+   "why": "connection.account_number",
+   "word": "connection.account_number",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  },
+  "Bill period": {
+   "why": "billing_period",
+   "word": "billing_period",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  },
+  "Due date": {
+   "why": "due_date",
+   "word": "due_date",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  },
+  "Total due": {
+   "why": "amount",
+   "word": "amount",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  },
+  "Plan charges": {
+   "why": "skip",
+   "word": "skip",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  },
+  "GST": {
+   "why": "skip",
+   "word": "skip",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  }
+ }
+}

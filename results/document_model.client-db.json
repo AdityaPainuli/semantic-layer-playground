@@ -1,0 +1,184 @@
+{
+  "schema": "semlayer.pack/v1",
+  "kind": "document_model",
+  "id": "client-db",
+  "version": "1.0.1",
+  "title": "Mapping of client-db",
+  "description": "Where each word lives in this source.",
+  "body": {
+    "read": "live",
+    "trust": 4,
+    "locale": {
+      "currency": "INR",
+      "date_order": "DMY"
+    },
+    "reader": {
+      "engine": "connector.postgres@1"
+    },
+    "source": "client-db",
+    "tables": {
+      "member": {
+        "from": "members",
+        "columns": {
+          "full_name": [
+            "full_nm"
+          ],
+          "mobile_number": [
+            "mobile"
+          ]
+        },
+        "row_key": [
+          "id"
+        ]
+      },
+      "vendor": {
+        "from": "vendors",
+        "codes": {
+          "service_category": {
+            "E": "electricity",
+            "G": "gas",
+            "M": "mobile",
+            "N": "network",
+            "O": "other",
+            "W": "water"
+          }
+        },
+        "columns": {
+          "vendor_name": [
+            "vname"
+          ],
+          "service_category": [
+            "cat"
+          ]
+        },
+        "row_key": [
+          "id"
+        ]
+      },
+      "invoice": {
+        "from": "inv_mst",
+        "columns": {
+          "amount": [
+            "amt"
+          ],
+          "due_date": [
+            "due_dt"
+          ],
+          "invoice_number": [
+            "inv_no"
+          ],
+          "amount.currency": [
+            "curr"
+          ],
+          "billing_period.end": [
+            "to_dt"
+          ],
+          "billing_period.start": [
+            "frm_dt"
+          ]
+        },
+        "row_key": [
+          "inv_id"
+        ]
+      },
+      "payment": {
+        "from": "txn",
+        "columns": {
+          "amount": [
+            "amt"
+          ],
+          "paid_on": [
+            "txn_dt"
+          ],
+          "invoice_number": [
+            "inv_ref"
+          ],
+          "payment_method": [
+            "mode"
+          ]
+        },
+        "row_key": [
+          "txn_id"
+        ]
+      },
+      "connection": {
+        "from": "connections",
+        "columns": {
+          "opened_on": [
+            "opened_on"
+          ],
+          "account_number": [
+            "acct_no"
+          ]
+        },
+        "row_key": [
+          "id"
+        ]
+      }
+    },
+    "records": {
+      "member": {
+        "class": "Member",
+        "links": {}
+      },
+      "vendor": {
+        "class": "Vendor",
+        "links": {}
+      },
+      "invoice": {
+        "class": "Invoice",
+        "links": {
+          "connection": {
+            "on": {
+              "conn_id": "id"
+            },
+            "to": "connection"
+          }
+        }
+      },
+      "payment": {
+        "class": "Payment",
+        "links": {
+          "member": {
+            "on": {
+              "paid_by": "id"
+            },
+            "to": "member"
+          },
+          "vendor": {
+            "on": {
+              "payee": "id"
+            },
+            "to": "vendor"
+          }
+        }
+      },
+      "connection": {
+        "class": "Connection",
+        "links": {
+          "member": {
+            "on": {
+              "owner_ref": "id"
+            },
+            "to": "member"
+          },
+          "vendor": {
+            "on": {
+              "vendor_id": "id"
+            },
+            "to": "vendor"
+          }
+        }
+      }
+    },
+    "not_mapped": {
+      "Invoice.units_used": "no column for it in this database",
+      "Invoice.gas_consumed": "no column for it in this database"
+    },
+    "max_data_class": "personal"
+  },
+  "requires": [
+    "domain:household-bills@^1"
+  ],
+  "publisher": "org:home"
+}

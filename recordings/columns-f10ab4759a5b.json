@@ -1,0 +1,72 @@
+{
+ "job": "columns",
+ "think": true,
+ "seconds": 53.7,
+ "tokens": 1528,
+ "prompt": "One row of the table \"inv_mst\" is: A single invoice issued for a billing period on a connection. We call it Invoice.\nThe other tables hold: connections: Connection, A service account linking a member to a vendor.; members: Member, A person registered in the system.; txn: Payment, A single payment made by a member to a vendor.; vendors: Vendor, A service provider company.\n\nColumns of \"inv_mst\":\n  inv_id (integer, 14 of 14 filled, 14 different, primary key): 2001, 2002, 2003, 2004, 2005, 2006\n  conn_id (integer, 14 of 14 filled, 5 different, declared link to connections.id): 1, 2, 3, 4, 5\n  inv_no (text, 14 of 14 filled, 14 different): KV-2607-9118, KV-2608-9118, KV-2609-9118, KV-2610-9118, KV-2609-0562, SM-1907-0926\n  frm_dt (date, 14 of 14 filled, 12 different): 2026-07-01, 2026-08-01, 2026-09-01, 2026-10-01, 2026-08-07, 2026-09-07\n  to_dt (date, 14 of 14 filled, 12 different): 2026-07-31, 2026-08-31, 2026-09-30, 2026-10-31, 2026-09-06, 2026-10-06\n  due_dt (date, 14 of 14 filled, 13 different): 2026-08-15, 2026-09-15, 2026-10-15, 2026-11-15, 2026-09-26, 2026-10-26\n  amt (numeric, 14 of 14 filled, 11 different): 1642.00, 1718.00, 1595.00, 1759.00, 912.00, 589.00\n  curr (character, 14 of 14 filled, 1 different): INR\n  created_at (timestamp without time zone, 14 of 14 filled, 14 different): 2026-08-01 09:00:00, 2026-09-01 09:01:00, 2026-10-01 09:02:00, 2026-11-01 09:03:00, 2026-10-01 09:04:00, 2026-09-12 09:05:00\n\nSample rows:\n  inv_id=2001, conn_id=1, inv_no=KV-2607-9118, frm_dt=2026-07-01, to_dt=2026-07-31, due_dt=2026-08-15, amt=1642.00, curr=INR, created_at=2026-08-01 09:00:00\n  inv_id=2002, conn_id=1, inv_no=KV-2608-9118, frm_dt=2026-08-01, to_dt=2026-08-31, due_dt=2026-09-15, amt=1718.00, curr=INR, created_at=2026-09-01 09:01:00\n  inv_id=2003, conn_id=1, inv_no=KV-2609-9118, frm_dt=2026-09-01, to_dt=2026-09-30, due_dt=2026-10-15, amt=1595.00, curr=INR, created_at=2026-10-01 09:02:00\n  inv_id=2004, conn_id=1, inv_no=KV-2610-9118, frm_dt=2026-10-01, to_dt=2026-10-31, due_dt=2026-11-15, amt=1759.00, curr=INR, created_at=2026-11-01 09:03:00\n\nFor every column choose:\n- role:\n    row_id  a technical row number that means nothing outside this database\n    link    it points at a row of another table\n    fact    something true about the Invoice that people would ask about\n    skip    it only serves the software, such as the time a row was saved\n- word: for a fact, a short lower_snake_case English name that a person would understand without seeing the table, with abbreviations written out, like shipped_on or gross_weight. For a link, the part the other thing plays here, like sender or warehouse. If two columns are the two ends of one time span, or an amount and its currency, give both the SAME word.\n- type: for a fact, what kind of value it is.\n    string: a name or a short text\n    int: a whole number\n    decimal: a measured number, it may have a unit\n    bool: yes or no\n    date: one day\n    enum: one of a few fixed values\n    money: an amount, with its currency\n    masked_ref: an account, card or customer number, only the last four digits are kept\n    person_name: the name of a human\n    currency of a money\n    unit of a decimal\n    start of a period\n    end of a period\n    none: not a fact\n- meaning: one short line that says what the value tells you. If two columns share a word, say what they tell you together, and write the same line for both. Never repeat a value from the data.\n- codes: for a column with short codes, what each code means as one or two plain lower-case words. Look at the other columns of the same row to work it out.",
+ "reply": {
+  "inv_id": {
+   "why": "It is the primary key of the table and carries no business meaning outside the database.",
+   "role": "row_id",
+   "word": "invoice",
+   "type": "none",
+   "meaning": "Internal number that singles out this invoice record; it is not shown to people as a business reference."
+  },
+  "conn_id": {
+   "why": "It is declared as a link to connections.id, so it points at the service account being billed.",
+   "role": "link",
+   "word": "connection",
+   "type": "none",
+   "meaning": "The service account this invoice was raised against."
+  },
+  "inv_no": {
+   "why": "It is the human-readable reference printed on the invoice, which people quote when asking about a bill.",
+   "role": "fact",
+   "word": "invoice_number",
+   "type": "string",
+   "meaning": "The reference number written on the invoice itself."
+  },
+  "frm_dt": {
+   "why": "It is the first day of the billing period the invoice covers.",
+   "role": "fact",
+   "word": "billing_period",
+   "type": "date",
+   "meaning": "The first day of the service period this invoice covers."
+  },
+  "to_dt": {
+   "why": "It is the last day of the same billing period, so it shares the word with frm_dt.",
+   "role": "fact",
+   "word": "billing_period",
+   "type": "date",
+   "meaning": "The last day of the service period this invoice covers."
+  },
+  "due_dt": {
+   "why": "The payment deadline is something a member would ask about.",
+   "role": "fact",
+   "word": "due_date",
+   "type": "date",
+   "meaning": "The date by which this invoice must be paid."
+  },
+  "amt": {
+   "why": "It is the amount charged on the invoice, a measured money value.",
+   "role": "fact",
+   "word": "amount",
+   "type": "money",
+   "meaning": "The total the member is asked to pay for this billing period."
+  },
+  "curr": {
+   "why": "It states the currency of the amount, so it shares the word with amt.",
+   "role": "fact",
+   "word": "amount",
+   "type": "currency of a money",
+   "meaning": "The currency the invoice amount is written in."
+  },
+  "created_at": {
+   "why": "It only records when the row was saved by the software.",
+   "role": "skip",
+   "word": "invoice",
+   "type": "none",
+   "meaning": "The moment this invoice record was written into the system."
+  }
+ }
+}

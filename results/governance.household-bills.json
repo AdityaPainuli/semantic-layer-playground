@@ -1,0 +1,53 @@
+{
+  "schema": "semlayer.pack/v1",
+  "kind": "governance",
+  "id": "household-bills",
+  "version": "1.0.0",
+  "title": "Who may read what",
+  "description": "Checked before any query is built.",
+  "body": {
+    "roles": {
+      "admin": {
+        "title": "Admin"
+      },
+      "member": {
+        "title": "Member"
+      }
+    },
+    "actions": [
+      "read"
+    ],
+    "knowledge_grants": [
+      {
+        "role": "admin",
+        "classes": [
+          "Connection",
+          "Invoice",
+          "Member",
+          "Payment",
+          "Vendor"
+        ]
+      },
+      {
+        "only": {
+          "Member": "",
+          "Invoice": "connection.member",
+          "Payment": "member",
+          "Connection": "member"
+        },
+        "role": "member",
+        "classes": [
+          "Connection",
+          "Invoice",
+          "Member",
+          "Payment",
+          "Vendor"
+        ]
+      }
+    ]
+  },
+  "requires": [
+    "domain:household-bills@^1"
+  ],
+  "publisher": "org:home"
+}

@@ -1,0 +1,65 @@
+{
+ "job": "labels",
+ "think": true,
+ "seconds": 27.0,
+ "tokens": 800,
+ "prompt": "These words already have a meaning:\n\n  amount (money): The total the member is asked to pay for this billing period.\n  due_date (date): The date by which this invoice must be paid.\n  billing_period (period): The first day of the service period this invoice covers. The last day of the service period this invoice covers.\n  invoice_number (string): The reference number written on the invoice itself.\n  connection.opened_on (date): The day the connection between the member and the vendor was opened.\n  connection.account_number (masked_ref): The account number the member is known by at the vendor; some vendors prefix it with letters instead of using plain digits.\n  connection.member.full_name (person_name): The member's own name as it is written down.\n  connection.member.mobile_number (string): The member's mobile phone number, kept as typed; some members have none on file.\n  connection.vendor.vendor_name (string): The trading name of the service provider company.\n  connection.vendor.service_category (enum): The type of service the provider supplies.\n\nEach document in a folder is one Invoice. All documents of one layout, \"Tax invoice\", print these labels:\n\n  Heading: Nimbus Fibernet Pvt. Ltd.\n  Subscriber: Mr. Vikram Rao\n  Customer ID: NF-204417\n  Invoice no.: NF/26/10/4417, NF/26/11/4417\n  Service period: 01/10/2026 - 31/10/2026, 01/11/2026 - 30/11/2026\n  Plan: Fibre 200 Mbps\n  Pay before: 28/10/2026, 28/11/2026\n  Amount payable: INR 1,179.00\n\nFor each label pick the word that means the same thing.\n- Prefer a word that exists. Pick \"new\" only for a fact about the Invoice that no word covers and that people would ask about.\n- Pick \"skip\" for a part of a sum, a detail of the product, or anything nobody would ask about.\n- If you pick \"new\", give new_word (lower_snake_case, understandable alone), new_type and meaning. Otherwise leave them empty.\nTypes: string (a name or a short text), int (a whole number), decimal (a measured number, it may have a unit), date (one day), money (an amount, with its currency), period (a first and a last day), masked_ref (an account, card or customer number, only the last four digits are kept), person_name (the name of a human)",
+ "reply": {
+  "Heading": {
+   "why": "The heading is the trading name of the company issuing the bill, which is the service provider.",
+   "word": "connection.vendor.vendor_name",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  },
+  "Subscriber": {
+   "why": "The subscriber is the member whose name is written on the invoice.",
+   "word": "connection.member.full_name",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  },
+  "Customer ID": {
+   "why": "This is the number the member is known by at the vendor, with letters in front of the digits.",
+   "word": "connection.account_number",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  },
+  "Invoice no.": {
+   "why": "This is the reference number printed on the invoice itself.",
+   "word": "invoice_number",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  },
+  "Service period": {
+   "why": "The service period gives the first and last day of the period the invoice covers.",
+   "word": "billing_period",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  },
+  "Plan": {
+   "why": "The plan name and speed are details of the product being sold, not a fact about the invoice.",
+   "word": "skip",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  },
+  "Pay before": {
+   "why": "This is the date by which the invoice must be paid.",
+   "word": "due_date",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  },
+  "Amount payable": {
+   "why": "This is the total the member is asked to pay for the billing period.",
+   "word": "amount",
+   "new_word": "",
+   "new_type": "string",
+   "meaning": ""
+  }
+ }
+}

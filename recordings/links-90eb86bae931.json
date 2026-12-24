@@ -1,0 +1,21 @@
+{
+ "job": "links",
+ "think": false,
+ "seconds": 10.2,
+ "tokens": 192,
+ "prompt": "Some columns point at a row of another table, but the database does not say which one.\nFor each column code listed the tables whose key holds every value of that column. With small row numbers several tables fit by accident, so the meaning has to decide.\n\nconnections: Connection, A service account linking a member to a vendor.\ninv_mst: Invoice, A single invoice issued for a billing period on a connection.\nmembers: Member, A person registered in the system.\ntxn: Payment, A single payment made by a member to a vendor.\nvendors: Vendor, A service provider company.\n\nconnections.owner_ref: member, points at a member row\n  fits: connections.id, members.id, vendors.id\ntxn.payee: vendor, It matches a row of the vendors table, naming the company that received the money.\n  fits: vendors.id\ntxn.paid_by: member, It matches a row of the members table, naming the person who sent the money.\n  fits: connections.id, members.id, vendors.id\n\nPick the right target for each column, or none. In \"why\", say in one short sentence what the column means and why the other tables that fit are an accident.",
+ "reply": {
+  "connections.owner_ref": {
+   "why": "The column names the member who owns the connection; members.id is the correct target because connections.id is a connection's own identifier and vendors.id is a vendor's identifier, both of which happen to share the same numeric range but represent entirely different entities.",
+   "target": "members.id"
+  },
+  "txn.payee": {
+   "why": "The column names the vendor that received the payment; vendors.id is the only fit and is the correct target.",
+   "target": "vendors.id"
+  },
+  "txn.paid_by": {
+   "why": "The column names the member who sent the payment; members.id is the correct target because connections.id and vendors.id merely overlap in value range but do not represent the person making the payment.",
+   "target": "members.id"
+  }
+ }
+}

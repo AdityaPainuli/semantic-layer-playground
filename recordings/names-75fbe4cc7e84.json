@@ -1,0 +1,21 @@
+{
+ "job": "names",
+ "think": false,
+ "seconds": 8.3,
+ "tokens": 232,
+ "prompt": "Two sources write the names of the same things in their own way.\n\nNames we know: Kaveri Volt, Skylark Mobile, Nimbus Fibernet, Sahya Water, Corner Grocer, Tulsi Gas\n\nNew names:\n- KAVERI VOLT ELECTRICITY SUPPLY COMPANY LIMITED (Connection 9118 is under Kaveri Volt in the other source)\n- Nimbus Fibernet Pvt. Ltd. (Connection 4417 is under Nimbus Fibernet in the other source)\n- Skylark Mobile Ltd. (Connection 1907 is under Skylark Mobile in the other source)\n\nFor each new name pick the known name of the same thing, or none if it is a different one.",
+ "reply": {
+  "KAVERI VOLT ELECTRICITY SUPPLY COMPANY LIMITED": {
+   "why": "The new name contains 'Kaveri Volt' as its core identifier, and the connection 9118 is already linked to the known name 'Kaveri Volt'. The added words 'Electricity Supply Company Limited' are just a formal legal suffix.",
+   "same_as": "Kaveri Volt"
+  },
+  "Nimbus Fibernet Pvt. Ltd.": {
+   "why": "The new name contains 'Nimbus Fibernet' as its core identifier, and the connection 4417 is already linked to the known name 'Nimbus Fibernet'. The added words 'Pvt. Ltd.' are just a formal legal suffix.",
+   "same_as": "Nimbus Fibernet"
+  },
+  "Skylark Mobile Ltd.": {
+   "why": "The new name contains 'Skylark Mobile' as its core identifier, and the connection 1907 is already linked to the known name 'Skylark Mobile'. The added word 'Ltd.' is just a formal legal suffix.",
+   "same_as": "Skylark Mobile"
+  }
+ }
+}

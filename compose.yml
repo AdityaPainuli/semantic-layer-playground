@@ -1,0 +1,18 @@
+# One small Postgres with two databases. "system" is ours. "client" plays the client's own database.
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:-postgres:17}
+    container_name: semlayer-postgres
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports: ["127.0.0.1:55440:5432"]
+    volumes:
+      - ./db/databases.sql:/docker-entrypoint-initdb.d/1-databases.sql:ro
+      - semlayer-data:/var/lib/postgresql/data
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d client"]
+      interval: 2s
+      retries: 30
+volumes:
+  semlayer-data:

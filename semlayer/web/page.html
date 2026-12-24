@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Semantic layer playground</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f7f7f4; --card: #ffffff; --ink: #1c201e; --soft: #5d6662; --line: #dfe2dc; --fill: #eff0eb;
+  --accent: #0d6a59; --accent-soft: #dff0eb; --warn: #8a5200; --warn-soft: #faeed6; --bad: #a0282c; --bad-soft: #f9e3e2;
+  --database: #2f52a6; --database-soft: #e4eafa; --documents: #8b4510; --documents-soft: #f9e9d9;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141716; --card: #1c201f; --ink: #e8ebe9; --soft: #9ea8a3; --line: #313735; --fill: #262b29;
+    --accent: #6fd0ba; --accent-soft: #17372f; --warn: #ecb761; --warn-soft: #3a2c11; --bad: #f19a98; --bad-soft: #421e1f;
+    --database: #9fb6f5; --database-soft: #1f2b4b; --documents: #eeb182; --documents-soft: #402813;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); }
+.bar, main { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+.bar { display: flex; align-items: center; gap: 24px; min-height: 58px; flex-wrap: wrap; }
+.bar strong { font-size: 16px; }
+nav { display: flex; gap: 4px; flex: 1; }
+nav button { border: 0; background: none; padding: 8px 14px; border-radius: 8px; color: var(--soft); font-weight: 600; }
+nav button[aria-selected=true] { background: var(--accent-soft); color: var(--accent); }
+main { padding-top: 28px; padding-bottom: 96px; }
+h1 { font-size: 24px; line-height: 1.25; margin: 0 0 6px; text-wrap: balance; }
+h2 { font-size: 18px; margin: 0; }
+h3 { font-size: 15px; margin: 24px 0 8px; }
+p { margin: 0 0 12px; max-width: 72ch; }
+.soft { color: var(--soft); }
+.small { font-size: 13px; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 7px 14px; }
+button:hover { border-color: var(--soft); }
+button.main { background: var(--accent); border-color: var(--accent); color: var(--card); font-weight: 600; }
+button:disabled { opacity: .5; cursor: default; }
+button.link { border: 0; background: none; padding: 0; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type=text], input[type=number], select { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; max-width: 100%; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px; margin-bottom: 18px; }
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.grow { flex: 1; }
+.chip { display: inline-block; padding: 1px 9px; border-radius: 99px; font-size: 12.5px; font-weight: 600; background: var(--fill); color: var(--soft); white-space: nowrap; }
+.chip.database { background: var(--database-soft); color: var(--database); }
+.chip.documents { background: var(--documents-soft); color: var(--documents); }
+.chip.good { background: var(--accent-soft); color: var(--accent); }
+.chip.warn { background: var(--warn-soft); color: var(--warn); }
+.chip.bad { background: var(--bad-soft); color: var(--bad); }
+button.chip { border: 0; cursor: pointer; }
+button.chip:hover { text-decoration: underline; }
+code, pre, .mono { font-family: var(--mono); font-size: 12.5px; }
+pre { background: var(--fill); border-radius: 8px; padding: 12px 14px; overflow-x: auto; margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0 4px; padding: 0; list-style: none; }
+.steps li { padding: 5px 12px; border-radius: 8px; background: var(--fill); color: var(--soft); font-size: 13px; }
+.steps li.done { background: var(--accent-soft); color: var(--accent); }
+.steps li.now { outline: 2px solid var(--accent); color: var(--ink); font-weight: 600; }
+.steps li.model::after { content: " · model"; opacity: .75; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { text-align: left; font-size: 12.5px; color: var(--soft); font-weight: 600; padding: 8px 14px 8px 0; border-bottom: 1px solid var(--line); }
+td { padding: 9px 14px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+td.none { color: var(--soft); font-style: italic; }
+.review { table-layout: fixed; min-width: 780px; }
+.review th:nth-child(1) { width: 78px; } .review th:nth-child(2) { width: 19%; } .review th:nth-child(4) { width: 31%; } .review th:nth-child(5) { width: 142px; }
+.review td { overflow-wrap: anywhere; }
+.callout { border-radius: 8px; padding: 9px 14px; margin: 10px 0; background: var(--fill); }
+.callout.warn { background: var(--warn-soft); color: var(--warn); }
+.callout.bad { background: var(--bad-soft); color: var(--bad); }
+details > summary { cursor: pointer; color: var(--soft); }
+.edit { background: var(--fill); border-radius: 8px; padding: 12px 14px; margin-top: 8px; display: grid; gap: 10px; }
+.edit label { display: grid; gap: 4px; font-size: 13px; color: var(--soft); }
+.edit label.inline { display: flex; align-items: center; gap: 8px; }
+.edit input[type=text] { width: 100%; color: var(--ink); }
+.answer { font-size: 19px; line-height: 1.45; white-space: pre-line; max-width: none; }
+.answer .rest { font-size: 15px; color: var(--soft); }
+.ask { display: flex; gap: 10px; flex-wrap: wrap; }
+.ask input { flex: 1 1 320px; }
+.samples { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.samples button { font-size: 13px; padding: 4px 12px; border-radius: 99px; text-align: left; }
+.how { counter-reset: how; list-style: none; padding: 0; margin: 0; }
+.how > li { counter-increment: how; position: relative; padding: 0 0 22px 44px; }
+.how > li::before { content: counter(how); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 99px; background: var(--fill); display: grid; place-items: center; font-weight: 600; font-size: 13px; }
+.how > li:not(:last-child)::after { content: ""; position: absolute; left: 13.5px; top: 32px; bottom: 4px; width: 1px; background: var(--line); }
+.how h3 { margin: 3px 0 4px; }
+dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); width: min(1060px, 94vw); max-height: 92vh; padding: 20px 22px; }
+dialog::backdrop { background: rgb(0 0 0 / .5); }
+.paper { display: grid; grid-template-columns: minmax(0, 3fr) minmax(220px, 2fr); gap: 20px; }
+.sheet { position: relative; align-self: start; border: 1px solid var(--line); background: #fff; }
+.sheet img { display: block; width: 100%; }
+.sheet i { position: absolute; background: rgb(255 196 0 / .28); outline: 1.5px solid #c98a00; border-radius: 2px; }
+.sheet i.on { background: rgb(13 106 89 / .28); outline-color: #0d6a59; }
+@media (max-width: 720px) { .paper { grid-template-columns: 1fr; } .bar, main { padding-left: 16px; padding-right: 16px; } }
+.wait { color: var(--soft); }
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <strong>Semantic layer playground</strong>
+  <nav role="tablist">
+    <button role="tab" data-tab="connect">1 Connect and review</button>
+    <button role="tab" data-tab="ontology">2 Ontology and mappings</button>
+    <button role="tab" data-tab="ask">3 Ask</button>
+  </nav>
+  <span id="model" class="chip"></span>
+</div></header>
+<main id="main"></main>
+<dialog id="paper"></dialog>
+<script>
+const $ = (s, at = document) => at.querySelector(s), $$ = (s, at = document) => [...at.querySelectorAll(s)];
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const words = v => esc(String(v ?? "").replace(/[._]/g, " "));
+const typed_as = (type, part) => (part ? `${part} of a ` : "") + (S.types[type]?.name || type);
+const chip = (text, kind = "") => `<span class="chip ${kind}">${esc(text)}</span>`;
+let S = null, tab = location.hash.slice(1) || "connect", busy = "", error = "", open = {}, show = {}, gates = {}, news = {}, last = null;
+
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const out = await r.json();
+  if (!r.ok) throw new Error(out.error || out.detail || "Something went wrong");
+  return out;
+}
+async function run(text, work) {
+  busy = text; error = ""; draw();
+  try { await work(); } catch (e) { error = e.message; }
+  busy = ""; draw();
+}
+const load = async () => { S = await api("/api/state"); };
+const kind = id => S.sources.find(s => s.id === id)?.connector || "";
+
+function draw() {
+  $$("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
+  if (!S) return;
+  $("#model").textContent = S.model ? "model connected" : "replaying recorded replies";
+  $("#model").className = "chip " + (S.model ? "good" : "");
+  const note = (error ? `<div class="callout bad" role="alert">${esc(error)}</div>` : "") + (busy ? `<div class="callout" role="status">${esc(busy)}</div>` : "");
+  const views = { connect, ontology, ask };
+  $("#main").innerHTML = views[tab]().replace("<!--note-->", note);
+  $$("[data-do]").forEach(e => e.disabled ||= !!busy);
+}
+
+// ---------- 1 connect and review ----------
+
+const STOPS = { database: ["Connect", "Read schema", "Sample rows"], documents: ["Upload", "Read pages", "Find fields"] };
+const SHARED = ["Name", "Link", "Compare", "Review", "Check", "Sign"], MODEL = ["Name", "Link", "Compare"];
+
+function connect() {
+  return `<h1>Two sources, one way in</h1>
+    <p class="soft">The model suggests what each table, column and printed label means. Code tests every suggestion on the data. You answer, then the packs are signed. Nothing from the client's database is copied.</p><!--note-->
+    ${S.sources.map(source).join("")}
+    <p><button data-do="reset">Start over</button> <span class="soft small">Forgets the packs, the answers and what was read from the PDFs. The made-up bills stay.</span></p>`;
+}
+function source(s) {
+  const r = s.record, signed = s.stage === "signed", at = !r ? 0 : signed ? 9 : 6;
+  const steps = [...STOPS[s.connector], ...SHARED].map((n, i) => `<li class="${i < at ? "done" : i === at ? "now" : ""} ${MODEL.includes(n) ? "model" : ""}">${n}</li>`).join("");
+  const left = r ? r.decisions.filter(d => !(d.id in r.answers)).length : 0, g = gates[s.id];
+  const first = S.sources[0].id === s.id || S.sources[0].stage === "signed";
+  return `<section class="card">
+    <div class="row"><h2>${esc(s.id)}</h2>${chip(s.connector === "database" ? "database, read live" : "PDF folder, read once and stored", s.connector)}
+      <span class="grow"></span>${signed ? chip("signed", "good") : !r ? chip("not connected") : left ? chip(`${left} open`, "warn") : chip("all answered", "good")}</div>
+    <ol class="steps">${steps}</ol>
+    ${!r ? `<p style="margin-top:14px"><button class="main" data-do="suggest" data-id="${s.id}" ${first ? "" : "disabled"}>Connect and get suggestions</button>
+      <span class="soft small">${first ? "" : "Sign the first source before this one. Its words are what the labels are matched to."}</span></p>` : review(s, r, signed)}
+    ${r && !signed ? `<div class="row" style="margin-top:16px">
+      ${left ? `<button data-do="accept" data-id="${s.id}">Accept all that passed their test</button><button data-do="simulate" data-id="${s.id}">Let the simulated admin answer the rest</button>` : ""}
+      <button class="${left ? "" : "main"}" data-do="check" data-id="${s.id}">Run the checks</button>
+      <button class="main" data-do="sign" data-id="${s.id}" ${g?.gates.every(x => x.ok) ? "" : "disabled"}>Sign</button></div>` : ""}
+    ${g && !signed ? `<h3>Checks</h3><table>${g.gates.map(x => `<tr><td>${chip(x.ok ? "pass" : "fail", x.ok ? "good" : "bad")}</td><td>${esc(x.gate)}</td><td class="soft">${esc(x.says)}</td></tr>`).join("")}</table>
+      ${g.packs.length ? `<p class="soft small" style="margin-top:10px">Signing writes: ${g.packs.map(esc).join(", ")}</p>` : ""}` : ""}
+    ${signed ? `<div class="row" style="margin-top:16px"><button data-do="changes">Look for changes</button>
+      <span class="soft small">${s.connector === "database" ? "New or lost columns since it was signed." : "New PDFs are read with the signed mapping. Drop one into the folder and try it."}</span></div>
+      ${news[s.id] ? `<div class="callout small">${news[s.id].map(esc).join("<br>") || "Nothing changed since it was signed."}</div>` : ""}` : ""}
+    ${signed && s.connector === "documents" ? `<h3>Files</h3><div class="row">${S.files.filter(f => f.source === s.id).map(f => `<button class="chip ${f.status === "held" ? "bad" : "documents"}" data-do="paper" data-file="${esc(f.name)}" title="${esc(f.reasons.join("; "))}">${esc(f.name)}${f.status === "held" ? ", held" : ""}</button>`).join("")}</div>` : ""}
+  </section>`;
+}
+const same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+const sorted = v => Array.isArray(v) ? v.map(sorted) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sorted(v[k])])) : v;
+
+function review(s, r, signed) {
+  const changed = r.decisions.filter(d => d.id in r.answers && !same(r.answers[d.id], d.suggested));
+  const weak = r.decisions.filter(d => !d.ok), mode = show[s.id] || (signed ? "changed" : "all");
+  const list = mode === "changed" ? changed : mode === "weak" ? weak : r.decisions;
+  const tabs = [["all", `All ${r.decisions.length}`], ["changed", `Changed by a person ${changed.length}`], ["weak", `Test did not fully pass ${weak.length}`]];
+  return `<div class="row" style="margin:16px 0 6px">${tabs.map(([k, t]) => `<button class="chip ${k === mode ? "good" : ""}" data-do="show" data-id="${s.id}" data-mode="${k}">${t}</button>`).join("")}</div>
+    ${list.length ? `<div class="scroll"><table class="review"><thead><tr><th>Stop</th><th>About</th><th>Suggested</th><th>What code found</th><th>Answer</th></tr></thead>
+    <tbody>${list.map(d => decision(s, r, d, signed)).join("")}</tbody></table></div>` : `<p class="soft">None.</p>`}`;
+}
+function decision(s, r, d, signed) {
+  const key = s.id + d.id, answered = d.id in r.answers, a = r.answers[d.id], fine = same(a, d.suggested);
+  const state = !answered ? chip("open", "warn") : fine ? chip("accepted", "good") : chip("changed", "warn");
+  return `<tr><td class="soft">${esc(d.stop === "access" ? "review" : d.stop)}</td><td class="mono">${esc(d.about)}</td>
+    <td><div>${say(d, d.suggested)}</div><button class="link small" data-do="open" data-key="${esc(key)}">${open[key] ? "Close" : signed ? "Why" : "Why, or change it"}</button>
+      ${open[key] ? `<p class="small soft" style="margin:8px 0">${esc(d.why)}</p>${signed ? "" : editor(s, d, answered ? a : d.suggested)}` : ""}</td>
+    <td class="small ${d.ok ? "soft" : ""}">${d.ok ? "" : chip("look here", "warn") + " "}${esc(d.proof)}</td>
+    <td>${state}${answered && !fine ? `<div class="small" style="margin-top:6px">${say(d, a)}</div>` : ""}${answered ? `<div class="small soft">${esc(r.by[d.id])}</div>` : ""}</td></tr>`;
+}
+function say(d, v) {
+  const type = d.id.split(":")[0];
+  if (type === "table") return v ? `One row is <b>${esc(v.class)}</b><div class="small soft">${esc(v.one_row_is)}</div>` : "Leave out, it only serves the software";
+  if (type === "column") return v.role === "fact" ? `<b>${words(v.word)}</b> <span class="soft">${esc(typed_as(v.type, v.part))}</span>${v.codes ? `<div class="small soft">${Object.entries(v.codes).map(([c, m]) => `${esc(c)} = ${esc(m)}`).join(", ")}</div>` : ""}`
+    : { link: `Link: <b>${words(v.word)}</b>`, row_id: "Row number, not a word", skip: "Leave out" }[v.role];
+  if (type === "label") return v.word ? `<b>${words(v.word)}</b>${v.new ? ` ${chip("new word", "warn")} <span class="soft">${esc(typed_as(v.type))}</span>` : ""}` : "Leave out";
+  if (type === "link") return v ? `Points at <b>${esc(v)}</b>` : "Points at nothing";
+  if (type === "key") return v?.length ? `The same one if <b>${v.map(words).join(" + ")}</b> ${v.length > 1 ? "match" : "matches"}` : "Two equal ones can both be real";
+  if (type === "same") return v ? `The same as <b>${esc(v)}</b>` : "A different one";
+  if (type === "document") return `One document is one <b>${esc(v)}</b>`;
+  if (type === "access") return v === "own" ? "A member sees only what leads to them" : "Everyone sees everything";
+  if (type === "merge") return v === "count once" ? "Found in both: count once, show both values if they differ" : "Keep both, count both";
+  if (type === "rule") return v ? rule(v) : "No such rule";
+  return esc(JSON.stringify(v));
+}
+function rule(v) {
+  const pair = p => `${words(p.left.split(".").slice(1).join("."))} = ${words(p.right.split(".").slice(1).join("."))}`;
+  const line = (t, x) => x ? `<div class="small"><span class="soft">${t}</span> ${x}</div>` : "";
+  return `A <b>${esc(v.left)}</b> ${esc(v.name.toLowerCase().replace(/_/g, " "))} an <b>${esc(v.right)}</b>
+    ${line("Written on it:", v.reference && pair(v.reference))}${line("Always the same:", v.always.map(pair).join(", "))}${line("Mostly the same:", v.usually.map(pair).join(", "))}
+    ${line("Amount:", v.amount && pair(v.amount))}${line("Dates:", v.left_date && `${words(v.left_date.split(".").slice(1).join("."))} within ${v.days} days of ${words(v.right_date.split(".").slice(1).join("."))}`)}
+    ${line("Someone else can do it:", v.others_can ? "yes" : "no")}${line("In parts:", v.in_parts ? "yes" : "no")}
+    ${line("Gives the words:", [v.what_is_left, v.open_word, v.late_word].filter(Boolean).map(w => `<b>${words(w)}</b>`).join(", "))}`;
+}
+
+// a small form for each kind of suggestion. Fields write straight into the value.
+const text = (path, v, label) => `<label>${label}<input type="text" data-set="${path}" value="${esc(v)}"></label>`;
+const tick = (path, v, label) => `<label class="inline"><input type="checkbox" data-set="${path}" ${v ? "checked" : ""}>${label}</label>`;
+const pickOne = (path, v, label, options) => `<label>${label}<select data-set="${path}">${options.map(([k, t]) => `<option value="${esc(k)}" ${k === v ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`;
+const drafts = {};
+function editor(s, d, value) {
+  const key = s.id + d.id, type = d.id.split(":")[0], v = drafts[key] ??= structuredClone(value ?? null);
+  const types = Object.entries(S.types).flatMap(([k, t]) => [...(k === "period" ? [] : [[k, typed_as(k)]]), ...t.parts.map(p => [`${p}|${k}`, typed_as(k, p)])]);
+  let form = "";
+  if (type === "table") form = tick("keep", !!v, "People ask questions about it") + (v ? text("class", v.class, "One row is a") + text("one_row_is", v.one_row_is, "In one line") : "");
+  if (type === "column") form = pickOne("role", v.role, "What it is", [["fact", "a fact"], ["link", "a link to another table"], ["row_id", "a row number"], ["skip", "leave it out"]])
+    + (["fact", "link"].includes(v.role) ? text("word", v.word, "Word") : "")
+    + (v.role === "fact" ? pickOne("type", v.part ? `${v.part}|${v.type}` : v.type, "Kind of value", types) + text("meaning", v.meaning, "What it tells you") + Object.entries(v.codes || {}).map(([c, m]) => text(`codes.${c}`, m, `Code ${esc(c)} means`)).join("") : "");
+  if (type === "link") form = pickOne("", v ?? "", "Points at", [...new Set([v, ...(d.options || [])].filter(Boolean))].map(o => [o, o]).concat([["", "nothing"]]));
+  if (type === "key") form = pickOne("", JSON.stringify(v), "The same one if these match", [...new Set([JSON.stringify(v), ...d.options.map(o => JSON.stringify(o)), "[]"])].map(o => [o, JSON.parse(o).join(" + ").replace(/_/g, " ") || "nothing, two equal ones can both be real"]));
+  if (type === "same") form = pickOne("", v ?? "", "The same as", d.options.map(o => [o, o]).concat([["", "a different one"]]));
+  if (type === "access" || type === "merge") form = pickOne("", v, "Choose", d.options.map(o => [o, { own: "a member sees only what leads to them", all: "everyone sees everything" }[o] || o]));
+  if (type === "label") form = text("word", v.word, "Word (empty: leave it out)") + (v.new ? text("meaning", v.meaning, "What it tells you") : "");
+  if (type === "document") form = text("", v, "One document is one");
+  if (type === "rule" && v) form = `<label>Days apart, at most<input type="number" min="0" max="400" data-set="days" value="${v.days}"></label>` + tick("others_can", v.others_can, "Someone else can do it for them") + tick("in_parts", v.in_parts, "It can be done in parts")
+    + text("what_is_left", v.what_is_left, "Word for what is left") + text("open_word", v.open_word, "Word for one that is still open") + text("late_word", v.late_word, "Word for one that is late");
+  return `<div class="edit" data-key="${esc(key)}">${form}<div class="row"><button class="main" data-do="save" data-id="${s.id}" data-decision="${esc(d.id)}">Save this answer</button></div></div>`;
+}
+document.addEventListener("change", e => {
+  const box = e.target.closest(".edit"), path = e.target.dataset.set;
+  if (!box || path === undefined) return;
+  const key = box.dataset.key, value = e.target.type === "checkbox" ? e.target.checked : e.target.type === "number" ? +e.target.value : e.target.value;
+  let v = drafts[key];
+  if (path === "") drafts[key] = key.includes("key:") ? JSON.parse(value) : value || null;
+  else if (path === "keep") drafts[key] = value ? { class: "", one_row_is: "" } : null;
+  else if (path === "type") { const [a, b] = value.split("|"); v.type = b || a; v.part = b ? a : null; }
+  else if (path.startsWith("codes.")) { v.codes[path.slice(6)] = value; v.values = [...new Set(Object.values(v.codes))].sort(); }
+  else if (path === "role") drafts[key] = value === "fact" ? { role: "fact", word: v.word || "", type: "string", part: null, meaning: v.meaning || "" } : value === "link" ? { role: "link", word: v.word || "" } : { role: value };
+  else if (path === "word" && key.includes("label:")) drafts[key] = value ? { ...v, word: value } : { word: null };
+  else v[path] = value;
+  if (["keep", "role", "word"].includes(path)) draw();
+});
+
+// ---------- 2 ontology and mappings ----------
+
+let O = null;
+function ontology() {
+  if (!O?.classes) return `<h1>Nothing is signed yet</h1><p class="soft">Connect the first source and sign it. The ontology and its mapping are drafted together.</p><!--note-->`;
+  const at = v => v ? `<td class="mono">${esc(v)}</td>` : `<td class="none">not there</td>`;
+  return `<h1>One ontology, one mapping per source</h1>
+    <p class="soft">The words on the left are the ontology. It names no table and no label. The columns on the right are the mappings: where each word lives in each source. A question only ever uses the words.</p><!--note-->
+    ${O.classes.map(c => `<section class="card"><h2>${esc(c.class)}</h2><p class="soft">${esc(c.about)}</p><div class="scroll"><table>
+      <thead><tr><th>Word</th><th>Kind</th><th>What it means</th>${O.sources.map(s => `<th>${chip(s, kind(s))}</th>`).join("")}</tr></thead>
+      <tbody>${c.words.map(w => `<tr><td><b>${words(w.word)}</b>${c.key.includes(w.word) ? " " + chip("key", "good") : ""}</td><td class="soft">${esc(typed_as(w.type))}</td><td>${esc(w.about)}${w.values ? `<div class="small soft">${w.values.map(esc).join(", ")}</div>` : ""}</td>
+        ${w.at ? O.sources.map(s => at(w.at[s])).join("") : `<td class="soft" colspan="${O.sources.length}">worked out by code from the ontology's own rule</td>`}</tr>`).join("")}</tbody></table></div></section>`).join("")}
+    ${O.rules.map(r => `<section class="card"><h2>${words(r.name).toLowerCase()}: ${esc(r.from)} to ${esc(r.to)}</h2><p class="soft">No column holds this link. Code tries these steps in order. If several fit equally well, nothing is counted and the answer says so.</p>
+      <ol>${r.match_steps.map(s => `<li style="margin-bottom:8px"><b>${esc(s.name)}</b><div class="small soft">${s.match.map(m => `${words(m.from)} ${m.within_days ? `within ${m.within_days} days of` : m.test === "lt" ? "is less than" : "="} ${words(m.to)}`).join(", ")}</div></li>`).join("")}</ol></section>`).join("")}
+    <section class="card"><h2>Other spellings of the same name</h2><div class="scroll"><table>${Object.entries(O.aliases).flatMap(([cls, names]) => Object.entries(names).map(([n, o]) => `<tr><td class="soft">${esc(cls)}</td><td><b>${esc(n)}</b></td><td>${o.map(esc).join(", ")}</td></tr>`)).join("") || `<tr><td class="soft">None yet.</td></tr>`}</table></div></section>
+    <section class="card"><h2>Signed packs</h2>${O.packs.map(p => `<details style="margin-top:12px"><summary><b>${esc(p.name)}</b> signed by ${esc(p.signer)}, fingerprint <code>${p.sha.slice(0, 12)}</code></summary><pre>${esc(JSON.stringify(p.pack, null, 2))}</pre></details>`).join("")}</section>`;
+}
+
+// ---------- 3 ask ----------
+
+let typed = "", as = "";
+function ask() {
+  return `<h1>Ask both sources at once</h1><p class="soft">The model turns your question into ontology words. Code finds them in each mapping, writes the queries, puts the results together and writes the answer.</p><!--note-->
+    <form class="ask" data-form="ask"><input type="text" name="q" aria-label="Question" placeholder="${esc(S.questions[0].ask)}" value="${esc(typed)}">
+      <select name="as" aria-label="Ask as"><option value="">as the admin</option>${S.workspace.members.map(p => `<option ${p === as ? "selected" : ""} value="${esc(p)}">as ${esc(p)}</option>`).join("")}</select>
+      <button class="main" data-do="none">Ask</button></form>
+    <details ${last ? "" : "open"} style="margin-top:12px"><summary>Questions to try</summary><div class="samples">${S.questions.map((q, i) => `<button data-do="sample" data-n="${i}" title="${esc(q.about)}">${esc(q.ask)}${q.as ? ` <span class="soft">as ${esc(q.as)}</span>` : ""}</button>`).join("")}</div></details>
+    ${last ? result(last) : ""}`;
+}
+const place = p => p.file ? `<button class="chip documents" data-do="paper" data-file="${esc(p.file)}">${esc(p.file)}</button>` : `<span class="chip ${kind(p.source)}">${esc(`${p.source}, ${p.table} ${p.row}`)}</span>`;
+function result(a) {
+  const [first, ...rest] = (a.short || a.text).split("\n"), r = a.request, cols = a.rows.length ? Object.keys(a.rows[0].shown) : [];
+  const filters = (r.filters || []).map(([w, t, v]) => `<b>${words(w)}</b> ${esc(t)} ${esc(Array.isArray(v) ? v.join(" to ") : v)}`).join("<br>") || "none";
+  return `<section class="card" style="margin-top:22px"><p class="small soft">${esc(a.question)} <span>(${esc(a.actor.name)})</span></p>
+      <p class="answer">${esc(first)}${rest.length ? `\n<span class="rest">${esc(rest.join("\n"))}</span>` : ""}</p>
+      ${a.notes.map(n => `<div class="callout small">${esc(n)}</div>`).join("")}${a.gaps.map(n => `<div class="callout warn small">${esc(n)}</div>`).join("")}
+      ${a.rows.length ? `<div class="scroll"><table><thead><tr><th>Record</th>${cols.map(c => `<th>${words(c.split(".").pop())}</th>`).join("")}<th>Found in</th><th>Linked to it</th></tr></thead><tbody>
+        ${a.rows.map(x => `<tr><td>${esc(x.name)}</td>${cols.map(c => `<td>${x.either[c] ? x.either[c].map(e => `<div>${esc(e.shown)} ${place(e.from)}</div>`).join("") : esc(x.shown[c])}</td>`).join("")}
+          <td>${x.from.map(place).join("<br>")}</td><td class="small">${x.linked.map(l => `${esc(l.says)} <span class="soft">(${esc(l.because)})</span>`).join("<br>")}</td></tr>`).join("")}</tbody></table></div>` : ""}</section>
+    <section class="card"><h2 style="margin-bottom:16px">How it got there</h2><ol class="how">
+      <li><h3>The model picked words</h3><p>${esc(r.why)}</p>${r.about ? `<table><tr><td class="soft">About</td><td><b>${esc(r.about)}</b></td></tr><tr><td class="soft">Filters</td><td>${filters}</td></tr>
+        <tr><td class="soft">Give</td><td>${esc(r.give)}${r.measure ? ` of <b>${words(r.measure)}</b>` : ""}${r.show?.length ? `: ${r.show.map(w => `<b>${words(w)}</b>`).join(", ")}` : ""}${r.order_by ? `, ${esc(r.order)} by ${words(r.order_by)}${r.first ? `, first ${r.first}` : ""}` : ""}</td></tr></table>` : ""}</li>
+      ${a.scope ? `<li><h3>Code checked access</h3><p>${esc(a.actor.name)} may read ${esc(a.scope)}.</p></li>` : ""}
+      ${a.places.length ? `<li><h3>Code looked the words up in the mappings</h3><div class="scroll"><table><thead><tr><th>Word</th>${Object.keys(a.places[0].sources).map(s => `<th>${chip(s, kind(s))}</th>`).join("")}</tr></thead>
+        ${a.places.map((p, i) => `${p.rule && !a.places[i - 1]?.rule ? `<tr><td class="soft small" colspan="3" style="padding-top:18px">To apply the rule "${words(p.rule).toLowerCase()}"</td></tr>` : ""}
+          <tr><td><span class="soft">${esc(p.word.split(".")[0])}</span> ${p.rule ? words(p.word.split(".").slice(1).join(".")) : `<b>${words(p.word.split(".").slice(1).join("."))}</b>`}</td>${Object.values(p.sources).map(v => v ? `<td class="mono">${esc(v)}</td>` : `<td class="none">not there</td>`).join("")}</tr>`).join("")}</table></div></li>` : ""}
+      ${a.sql.length ? `<li><h3>Code wrote ${a.sql.length} ${a.sql.length === 1 ? "query" : "queries"}</h3>${a.sql.map(q => `<details><summary>${chip(q.source, kind(q.source))} ${esc(q.class)}, ${q.rows} ${q.rows === 1 ? "row" : "rows"}, ${q.ms} ms</summary><pre>${esc(q.sql)}${q.params.length ? `\n\nvalues: ${esc(JSON.stringify(q.params))}` : ""}</pre></details>`).join("")}</li>` : ""}
+      ${a.rule ? `<li><h3>Code applied the rule "${words(a.rule.name).toLowerCase()}"</h3><p>It looked for the ${esc(a.rule.right)} behind each of ${a.rule.left_rows} ${esc(a.rule.left)} records:</p>
+        <table>${[...Object.entries(a.rule.steps), ["nothing fits, or several fit equally well", a.rule.left_rows - Object.values(a.rule.steps).reduce((x, y) => x + y, 0)]].filter(([, n]) => n).map(([k, n]) => `<tr><td style="width:3em"><b>${n}</b></td><td>${esc(k)}</td></tr>`).join("")}</table></li>` : ""}
+      <li><h3>Code wrote the answer</h3><p class="soft">It depends on ${Object.keys(a.packs).map(esc).join(", ")}. A receipt with these versions is saved.</p></li></ol></section>`;
+}
+async function paper(file) {
+  const from = `/api/documents/${encodeURIComponent(file)}`, d = await api(from), box = $("#paper"), pc = (v, of) => `${(100 * v / of).toFixed(2)}%`;
+  box.innerHTML = `<div class="row" style="margin-bottom:14px"><h2 class="grow">${esc(file)}</h2><button data-do="close">Close</button></div><div class="paper">
+    <div class="sheet"><img alt="Page 1 of ${esc(file)}" src="${from}/page.png">${d.found.map((f, i) => `<i data-n="${i}" style="left:${pc(f.box[0], d.width)};top:${pc(f.box[1], d.height)};width:${pc(f.box[2] - f.box[0], d.width)};height:${pc(f.box[3] - f.box[1], d.height)}"></i>`).join("")}</div>
+    <div><p class="soft small">Every value and the place it was read from. Point at a row to see it.</p><table>${d.found.map((f, i) => `<tr data-n="${i}"><td><b>${words(f.word)}</b><div class="small soft">${esc(f.class)}, ${esc(f.matched_by)}</div></td><td>${esc(f.value)}</td></tr>`).join("")}</table></div></div>`;
+  $$("tr[data-n]", box).forEach(r => { const mark = $(`i[data-n="${r.dataset.n}"]`, box); r.onmouseenter = () => mark.classList.add("on"); r.onmouseleave = () => mark.classList.remove("on"); });
+  box.showModal();
+}
+
+// ---------- clicks ----------
+
+const question = (q, who) => { typed = q; as = who || ""; run("The model is picking words, then code reads both sources...", async () => { last = await api("/api/ask", { question: q, as: who || null }); }); };
+const done = async id => { delete gates[id]; await load(); };
+const actions = {
+  none() {},
+  close() { $("#paper").close(); },
+  paper: b => run("Opening the page...", () => paper(b.dataset.file)),
+  show(b) { show[b.dataset.id] = b.dataset.mode; draw(); },
+  open(b) { open[b.dataset.key] = !open[b.dataset.key]; draw(); },
+  sample(b) { const q = S.questions[b.dataset.n]; question(q.ask, q.as); },
+  suggest: b => run("Reading the source, then asking the model. This takes a second from the recording, or about a minute and a half with a live model...", async () => { await api(`/api/sources/${b.dataset.id}/suggest`, {}); await done(b.dataset.id); }),
+  simulate: b => run("The simulated admin is answering...", async () => { await api(`/api/sources/${b.dataset.id}/simulate`, {}); await done(b.dataset.id); }),
+  accept: b => run("Saving...", async () => { const r = S.sources.find(s => s.id === b.dataset.id).record; await api(`/api/sources/${b.dataset.id}/answers`, Object.fromEntries(r.decisions.filter(d => d.ok && !(d.id in r.answers)).map(d => [d.id, d.suggested]))); await done(b.dataset.id); }),
+  save: b => run("Saving...", async () => { const key = b.dataset.id + b.dataset.decision; await api(`/api/sources/${b.dataset.id}/answers`, { [b.dataset.decision]: drafts[key] }); delete open[key]; await done(b.dataset.id); }),
+  check: b => run("Building the packs and testing them...", async () => { gates[b.dataset.id] = await api(`/api/sources/${b.dataset.id}/check`, {}); }),
+  sign: b => run("Signing, then reading what is new...", async () => { await api(`/api/sources/${b.dataset.id}/sign`, {}); await done(b.dataset.id); O = null; }),
+  changes: () => run("Looking at both sources...", async () => { news = await api("/api/changes", {}); await load(); }),
+  reset() { if (confirm("Forget the signed packs, all answers and everything read from the PDFs?")) run("Starting over...", async () => { await api("/api/reset", {}); last = O = null; gates = {}; news = {}; open = {}; await load(); }); },
+};
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-tab]"), b = e.target.closest("[data-do]");
+  if (t) { tab = location.hash = t.dataset.tab; error = ""; go(); }
+  if (b && b.type !== "submit" || b?.dataset.do !== "none" && b) actions[b.dataset.do](b);
+});
+document.addEventListener("submit", e => { e.preventDefault(); const f = new FormData(e.target); if (f.get("q").trim()) question(f.get("q").trim(), f.get("as")); });
+async function go() { if (tab === "ontology") O = await api("/api/ontology"); draw(); }
+addEventListener("hashchange", () => { tab = location.hash.slice(1) || "connect"; go(); });
+load().then(go).catch(e => { $("#main").innerHTML = `<div class="callout bad">${esc(e.message)}</div>`; });
+</script>
+</body>
+</html>

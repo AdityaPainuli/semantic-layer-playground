@@ -1,0 +1,19 @@
+# What gets connected. The code reads names from here, it knows none of them itself.
+workspace = "home"
+domain = "household-bills"
+publisher = "org:home"
+today = "2026-12-24"   # the sample data stops here, so "overdue" always means the same
+members = ["Anita Rao", "Vikram Rao", "Leela Rao"]   # who can ask on the page, next to the admin
+
+[locale]
+currency = "INR"
+date_order = "DMY"
+
+[[source]]
+id = "client-db"
+connector = "database"
+
+[[source]]
+id = "paper-bills"
+connector = "documents"
+folder = "data/documents"

@@ -1,0 +1,187 @@
+"""Questions over both sources at once. The first test asks every question in data/truth.json, in all its wordings."""
+
+import pytest
+
+from semlayer import config
+from semlayer.connectors import connect
+from semlayer.context.answer import ADMIN, answer, person, work
+from semlayer.context.facts import World
+from semlayer.context.sources import open_sources
+from semlayer.evaluate import right, wordings
+from semlayer.knowledge.store import system
+
+ASK = "How many Skylark Mobile bills do we have?"
+LATE = "Which bills are overdue today?"
+
+
+@pytest.fixture
+def ask(packs, domain):
+    """A request in ontology words, straight to the code. No model."""
+
+    def run(about, filters=(), give="count", measure=None, show=(), actor=ADMIN, without=None):
+        request = {"why": "", "about": about, "give": give, "measure": measure, "show": list(show), "filters": list(filters)}
+        some = {key: p for key, p in packs.items() if key[1] != without}
+        return work(domain, some, request | {"order_by": None, "order": None, "first": 0}, actor, config.today())
+
+    return run
+
+
+@pytest.mark.parametrize("q", wordings(), ids=lambda q: q["ask"])
+def test_question(signed, q):
+    out = answer(q["ask"], person(q.get("as")))
+    if "still_wrong" in q and not right(q, out):
+        pytest.xfail(q["still_wrong"])
+    assert right(q, out), out["text"]
+
+
+def test_the_model_may_not_make_up_a_name(domain, named):
+    from semlayer.context.ask import Unclear, value
+
+    cls, word = named("company.name")
+    f = {"word": f"{cls}.{word}", "test": "is", "value": "Skylark"}
+    assert value(domain, cls, f, " what do we owe skylark ") == ("is", "Skylark")
+    with pytest.raises(Unclear, match="does not write 'Skylark'"):
+        value(domain, cls, f, " what do we owe nimbus ")
+
+
+def test_25_bills_are_25_records_and_3_of_them_come_from_both_sources(packs, domain, named):
+    cls, amount = named("bill.amount")
+    sources, gaps = open_sources(domain, packs)
+    records = World(domain, sources).load(cls, [amount])
+    both = [r for r in records if len({p["source"] for p in r["#from"]}) == 2]
+    assert (len(records), len(both), gaps) == (25, 3, [])
+    assert [set(r["#differs"]) for r in both if r["#differs"]] == [{amount}]
+
+
+def test_a_bill_typed_in_twice_counts_once(ask, named, owner):
+    owner(
+        "insert into inv_mst select 9999, conn_id, 'typed again', frm_dt, to_dt, due_dt, amt, curr, created_at from inv_mst where inv_id = 2001",
+        "delete from inv_mst where inv_id = 9999",
+    )
+    cls, _ = named("bill.amount")
+    out = ask(cls)
+    assert out["total"] == "25"
+    assert any("stored more than once in the same source" in n for n in out["notes"])
+
+
+def test_a_renamed_column_pauses_its_words_and_nothing_else(signed, owner):
+    owner("alter table inv_mst rename column due_dt to pay_until", "alter table inv_mst rename column pay_until to due_dt")
+    assert answer(ASK)["status"] == "answered"
+    late = answer(LATE)
+    assert late["status"] == "unavailable" and not late["rows"]
+    assert any("inv_mst.due_dt is no longer in client-db" in g for g in late["gaps"])
+
+
+def test_a_word_only_shown_can_be_missing_in_one_source(ask, named, owner):
+    owner("alter table inv_mst rename column due_dt to pay_until", "alter table inv_mst rename column pay_until to due_dt")
+    cls, due = named("bill.due")
+    out = ask(cls, give="list", show=[due])
+    assert out["status"] == "partial" and len(out["rows"]) == 25
+    assert sum(r["shown"][due] == "unknown" for r in out["rows"]) == 11
+
+
+def test_records_that_cannot_be_told_apart_are_not_counted(ask, named, owner):
+    """Without the company's name the 3 bills that are in both sources would count twice."""
+    owner("alter table vendors rename column vname to title", "alter table vendors rename column title to vname")
+    out = ask(named("bill.amount")[0])
+    assert out["status"] == "unavailable" and "total" not in out
+
+
+@pytest.fixture
+def down(monkeypatch):
+    monkeypatch.setattr(config, "CLIENT_DB", "postgresql://client_reader:reader@127.0.0.1:1/client")
+
+
+def test_a_source_that_is_down_is_a_gap_and_not_a_zero(ask, named, down):
+    out = ask(named("bill.amount")[0])
+    assert out["status"] == "partial" and out["total"] == "14"
+    assert any("client-db could not be read" in g for g in out["gaps"])
+
+
+def test_no_sum_when_the_payments_cannot_be_read(signed, down):
+    """Every bill would look unpaid."""
+    out = answer("How much is still due to Skylark Mobile?")
+    assert out["status"] == "unavailable" and "total" not in out and not out["rows"]
+    assert "payments" in out["text"]
+
+
+def test_a_value_that_cannot_be_read_is_a_gap(signed, owner):
+    """Someone changes the amounts to free text, and one of them is no longer a number."""
+    owner(
+        "alter table inv_mst alter amt type text; update inv_mst set amt = 'ask Anita' where inv_id = 2006",
+        "update inv_mst set amt = '589.00' where inv_id = 2006; alter table inv_mst alter amt type numeric(10,2) using amt::numeric",
+    )
+    out = answer("How much is still due to Skylark Mobile?")
+    assert "total" not in out
+    assert any("1 value in client-db could not be read" in g for g in out["gaps"])
+
+
+def test_the_full_account_number_never_leaves_the_clients_database(ask, named):
+    cls, word = named("account.number")
+    out = ask(cls, give="list", show=[word])
+    assert out["rows"] and all(len(r["raw"][word]) == 4 for r in out["rows"])
+    assert all("regexp_replace" in q["sql"] for q in out["sql"] if q["class"] == cls)
+
+
+def test_payments_without_their_bill_are_mentioned(domain, ask, named):
+    """With the database alone, payments for bills that exist only on paper have no place to go. The answer says so."""
+    cls, _ = named("bill.amount")
+    company = next(w for w in domain.words(cls) if domain.end_of(cls, w) == named("company.name"))
+    left = next(iter(domain.metrics))
+    out = ask(cls, [(company, "is", "Kaveri Volt")], give="total", measure=left, without="paper-bills")
+    assert any("found no match" in n for n in out["notes"])
+    assert not ask(cls, [(company, "is", "Kaveri Volt")], give="total", measure=left)["notes"][1:]
+
+
+def test_the_client_database_is_only_read(signed):
+    for sql in ("delete from txn", "update inv_mst set amt = 0", "create table x (id int)"):
+        with pytest.raises(Exception, match="read-only transaction|permission denied"):
+            connect("client-db").run(sql)
+
+
+def test_a_value_is_never_part_of_the_sql(ask, named):
+    cls, word = named("company.name")
+    out = ask(cls, [(word, "is", "x'; drop table vendors; --")])
+    assert out["status"] == "none"
+    assert connect("client-db").run("select count(*) n from vendors")[0]["n"] == 6
+    assert all("drop" not in q["sql"] for q in out["sql"])
+
+
+def test_a_member_sees_only_what_leads_to_them(ask, named):
+    cls, amount = named("bill.amount")
+    out = ask(cls, give="list", show=[amount], actor=person("Leela Rao"))
+    assert len(out["rows"]) == 6
+    assert all("Tulsi Gas" in r["name"] or "0562" in r["name"] for r in out["rows"])
+
+
+def test_a_member_learns_that_a_bill_is_paid_but_not_by_whom(domain, ask, named):
+    cls, _ = named("bill.amount")
+    metric = next(iter(domain.metrics))
+    out = ask(cls, give="list", show=[metric], actor=person("Leela Rao"))
+    says = [x["says"] for r in out["rows"] for x in r["linked"]]
+    assert any("may not open" in s for s in says) and not any("Anita" in s or "Vikram" in s for s in says)
+    everyone = [x["says"] for r in ask(cls, give="list", show=[metric])["rows"] for x in r["linked"]]
+    assert any("Anita" in s for s in everyone)
+
+
+def test_every_answer_leaves_a_receipt_with_the_versions_it_leans_on(signed, packs):
+    from semlayer.packs.envelope import fingerprint
+
+    answer(ASK)
+    with system() as db:
+        r = db.execute("select question, packs from decision_receipts order by id desc limit 1").fetchone()
+        read = db.execute("select actor, class, words from fact_reads order by id desc limit 1").fetchone()
+    assert r["question"] == ASK and set(r["packs"].values()) == {fingerprint(p) for p in packs.values()}
+    assert read["actor"] == "Admin" and read["words"]
+
+
+def test_units_and_currencies_are_not_mixed(domain, named):
+    from semlayer.context.answer import total, writer
+
+    cls, amount = named("bill.amount")
+    rows = [{"name": n, "either": {}, "raw": {"used": v, "used#unit": u}} for n, v, u in [("a", 2, "kWh"), ("b", 3, "SCM")]]
+    out = total(cls, "used", rows, "", "", writer(domain, cls, "used"))
+    assert out["status"] == "units" and "total" not in out and "3 SCM, 2 kWh" in out["text"]
+    rows = [{"name": n, "either": {}, "raw": {amount: v, f"{amount}#unit": u}} for n, v, u in [("a", 2, "INR"), ("b", 3, "CHF")]]
+    out = total(cls, amount, rows, "", "", writer(domain, cls, amount))
+    assert out["status"] == "units" and "CHF 3.00, ₹2.00" in out["text"]

@@ -1,0 +1,44 @@
+{
+ "job": "columns",
+ "think": true,
+ "seconds": 46.2,
+ "tokens": 1405,
+ "prompt": "One row of the table \"connections\" is: A service account linking a member to a vendor. We call it Connection.\nThe other tables hold: inv_mst: Invoice, A single invoice issued for a billing period on a connection.; members: Member, A person registered in the system.; txn: Payment, A single payment made by a member to a vendor.; vendors: Vendor, A service provider company.\n\nColumns of \"connections\":\n  id (integer, 5 of 5 filled, 5 different, primary key): 1, 2, 3, 4, 5\n  vendor_id (integer, 5 of 5 filled, 4 different, declared link to vendors.id): 1, 2, 3, 4\n  owner_ref (integer, 5 of 5 filled, 3 different): 1, 3, 2\n  acct_no (text, 5 of 5 filled, 5 different): 4417229118, 4417230562, 9100881907, NF204417, RR0078213\n  opened_on (date, 5 of 5 filled, 5 different): 2019-04-01, 2020-04-02, 2021-04-03, 2022-04-04, 2023-04-05\n\nSample rows:\n  id=1, vendor_id=1, owner_ref=1, acct_no=4417229118, opened_on=2019-04-01\n  id=2, vendor_id=1, owner_ref=3, acct_no=4417230562, opened_on=2020-04-02\n  id=3, vendor_id=2, owner_ref=1, acct_no=9100881907, opened_on=2021-04-03\n  id=4, vendor_id=3, owner_ref=2, acct_no=NF204417, opened_on=2022-04-04\n\nFor every column choose:\n- role:\n    row_id  a technical row number that means nothing outside this database\n    link    it points at a row of another table\n    fact    something true about the Connection that people would ask about\n    skip    it only serves the software, such as the time a row was saved\n- word: for a fact, a short lower_snake_case English name that a person would understand without seeing the table, with abbreviations written out, like shipped_on or gross_weight. For a link, the part the other thing plays here, like sender or warehouse. If two columns are the two ends of one time span, or an amount and its currency, give both the SAME word.\n- type: for a fact, what kind of value it is.\n    string: a name or a short text\n    int: a whole number\n    decimal: a measured number, it may have a unit\n    bool: yes or no\n    date: one day\n    enum: one of a few fixed values\n    money: an amount, with its currency\n    masked_ref: an account, card or customer number, only the last four digits are kept\n    person_name: the name of a human\n    currency of a money\n    unit of a decimal\n    start of a period\n    end of a period\n    none: not a fact\n- meaning: one short line that says what the value tells you. If two columns share a word, say what they tell you together, and write the same line for both. Never repeat a value from the data.\n- codes: for a column with short codes, what each code means as one or two plain lower-case words. Look at the other columns of the same row to work it out.",
+ "reply": {
+  "id": {
+   "why": "technical key",
+   "role": "row_id",
+   "word": "connection_id",
+   "type": "none",
+   "meaning": "Technical row number for the connection; it carries no business meaning outside this database."
+  },
+  "vendor_id": {
+   "why": "points at a vendor row",
+   "role": "link",
+   "word": "vendor",
+   "type": "none",
+   "meaning": "The service provider company this connection is set up with."
+  },
+  "owner_ref": {
+   "why": "points at a member row",
+   "role": "link",
+   "word": "member",
+   "type": "none",
+   "meaning": "The registered member whose account this connection belongs to."
+  },
+  "acct_no": {
+   "why": "account number held at the vendor",
+   "role": "fact",
+   "word": "account_number",
+   "type": "masked_ref",
+   "meaning": "The account number the member is known by at the vendor; some vendors prefix it with letters instead of using plain digits."
+  },
+  "opened_on": {
+   "why": "date the connection started",
+   "role": "fact",
+   "word": "opened_on",
+   "type": "date",
+   "meaning": "The day the connection between the member and the vendor was opened."
+  }
+ }
+}

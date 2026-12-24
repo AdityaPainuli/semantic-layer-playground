@@ -1,0 +1,706 @@
+{
+ "today": "2026-12-24",
+ "tables": {
+  "members": "person",
+  "vendors": "company",
+  "connections": "account",
+  "inv_mst": "bill",
+  "txn": "payment",
+  "app_log": null
+ },
+ "document": "bill",
+ "columns": {
+  "members.id": "row",
+  "members.full_nm": "person.name",
+  "members.mobile": "person.phone",
+  "vendors.id": "row",
+  "vendors.vname": "company.name",
+  "vendors.cat": "company.kind",
+  "connections.id": "row",
+  "connections.vendor_id": "link",
+  "connections.owner_ref": "link",
+  "connections.acct_no": "account.number",
+  "connections.opened_on": "account.opened",
+  "inv_mst.inv_id": "row",
+  "inv_mst.conn_id": "link",
+  "inv_mst.inv_no": "bill.number",
+  "inv_mst.frm_dt": "bill.period.start",
+  "inv_mst.to_dt": "bill.period.end",
+  "inv_mst.due_dt": "bill.due",
+  "inv_mst.amt": "bill.amount",
+  "inv_mst.curr": "bill.amount.currency",
+  "inv_mst.created_at": "skip",
+  "txn.txn_id": "row",
+  "txn.txn_dt": "payment.date",
+  "txn.amt": "payment.amount",
+  "txn.payee": "link",
+  "txn.paid_by": "link",
+  "txn.mode": "payment.method",
+  "txn.inv_ref": "payment.bill number"
+ },
+ "types": {
+  "person.name": [
+   "person_name"
+  ],
+  "person.phone": [
+   "string"
+  ],
+  "company.name": [
+   "string"
+  ],
+  "company.kind": [
+   "enum"
+  ],
+  "account.number": [
+   "masked_ref"
+  ],
+  "account.opened": [
+   "date"
+  ],
+  "bill.number": [
+   "string"
+  ],
+  "bill.period.start": [
+   "date"
+  ],
+  "bill.period.end": [
+   "date"
+  ],
+  "bill.due": [
+   "date"
+  ],
+  "bill.amount": [
+   "money"
+  ],
+  "bill.amount.currency": [
+   "string",
+   "enum"
+  ],
+  "payment.date": [
+   "date"
+  ],
+  "payment.amount": [
+   "money"
+  ],
+  "payment.method": [
+   "enum",
+   "string"
+  ],
+  "payment.bill number": [
+   "string"
+  ],
+  "bill.units used": [
+   "decimal",
+   "int"
+  ],
+  "bill.gas used": [
+   "decimal",
+   "int"
+  ]
+ },
+ "links": {
+  "connections.vendor_id": "vendors.id",
+  "connections.owner_ref": "members.id",
+  "inv_mst.conn_id": "connections.id",
+  "txn.payee": "vendors.id",
+  "txn.paid_by": "members.id"
+ },
+ "codes": {
+  "vendors.cat": {
+   "E": [
+    "electricity",
+    "power"
+   ],
+   "M": [
+    "mobile",
+    "mobile phone",
+    "telecom",
+    "telecommunications",
+    "cellular",
+    "phone"
+   ],
+   "N": [
+    "internet",
+    "broadband",
+    "network",
+    "fibre",
+    "fiber"
+   ],
+   "W": [
+    "water"
+   ],
+   "O": [
+    "other",
+    "grocery",
+    "groceries",
+    "shop",
+    "retail",
+    "store"
+   ],
+   "G": [
+    "gas",
+    "piped gas"
+   ]
+  }
+ },
+ "unique": {
+  "person": [
+   [
+    "person.name"
+   ]
+  ],
+  "company": [
+   [
+    "company.name"
+   ]
+  ],
+  "account": [
+   [
+    "company",
+    "account.number"
+   ]
+  ],
+  "bill": [
+   [
+    "account",
+    "bill.period"
+   ],
+   [
+    "account",
+    "bill.number"
+   ]
+  ],
+  "payment": []
+ },
+ "pays": {
+  "left": "txn",
+  "right": "inv_mst",
+  "reference": [
+   "txn.inv_ref",
+   "inv_mst.inv_no"
+  ],
+  "always": [
+   [
+    "txn.payee",
+    "inv_mst.conn_id > connections.vendor_id"
+   ]
+  ],
+  "usually": [
+   [
+    "txn.paid_by",
+    "inv_mst.conn_id > connections.owner_ref"
+   ]
+  ],
+  "amount": [
+   "txn.amt",
+   "inv_mst.amt"
+  ],
+  "dates": [
+   "txn.txn_dt",
+   "inv_mst.due_dt"
+  ],
+  "days": [
+   7,
+   45
+  ],
+  "others_can": true,
+  "in_parts": true
+ },
+ "labels": {
+  "Consumer name": "person.name",
+  "Bill for": "person.name",
+  "Subscriber": "person.name",
+  "Name": "person.name",
+  "Account ID": "account.number",
+  "Relationship number": "account.number",
+  "Customer ID": "account.number",
+  "BP number": "account.number",
+  "Bill number": "bill.number",
+  "Invoice no.": "bill.number",
+  "Bill no": "bill.number",
+  "Billing period": "bill.period",
+  "Bill period": "bill.period",
+  "Service period": "bill.period",
+  "Period": "bill.period",
+  "Due date": "bill.due",
+  "Pay before": "bill.due",
+  "Pay by": "bill.due",
+  "Net amount payable": "bill.amount",
+  "Total due": "bill.amount",
+  "Amount payable": "bill.amount",
+  "Amount to pay": "bill.amount",
+  "Units consumed": "bill.units used",
+  "Gas used": [
+   "bill.gas used",
+   "bill.units used"
+  ],
+  "Heading": "company.name"
+ },
+ "new_words": {
+  "Units consumed": "How much electricity was used in the billing period.",
+  "Gas used": "How much gas was used in the billing period."
+ },
+ "same_name": [
+  [
+   "Kaveri Volt",
+   "Kaveri Volt Electricity Supply Company Limited"
+  ],
+  [
+   "Skylark Mobile",
+   "Skylark Mobile Ltd."
+  ],
+  [
+   "Nimbus Fibernet",
+   "Nimbus Fibernet Pvt. Ltd."
+  ],
+  [
+   "Tulsi Gas",
+   "TULSI GAS"
+  ]
+ ],
+ "access": "own accounts only",
+ "documents": {
+  "kaveri-9118-2026-10.pdf": {
+   "company.name": "Kaveri Volt",
+   "person.name": "Anita Rao",
+   "account.number": "9118",
+   "bill.period.start": "2026-10-01",
+   "bill.period.end": "2026-10-31",
+   "bill.due": "2026-11-15",
+   "bill.amount": "1759.00",
+   "bill.number": "KV-2610-9118",
+   "bill.units used": 214,
+   "bill.gas used": null
+  },
+  "kaveri-9118-2026-11.pdf": {
+   "company.name": "Kaveri Volt",
+   "person.name": "Anita Rao",
+   "account.number": "9118",
+   "bill.period.start": "2026-11-01",
+   "bill.period.end": "2026-11-30",
+   "bill.due": "2026-12-15",
+   "bill.amount": "1888.00",
+   "bill.number": "KV-2611-9118",
+   "bill.units used": 231,
+   "bill.gas used": null
+  },
+  "kaveri-0562-2026-10.pdf": {
+   "company.name": "Kaveri Volt",
+   "person.name": "Leela Rao",
+   "account.number": "0562",
+   "bill.period.start": "2026-10-01",
+   "bill.period.end": "2026-10-31",
+   "bill.due": "2026-11-15",
+   "bill.amount": "948.00",
+   "bill.number": "KV-2610-0562",
+   "bill.units used": 118,
+   "bill.gas used": null
+  },
+  "kaveri-0562-2026-11.pdf": {
+   "company.name": "Kaveri Volt",
+   "person.name": "Leela Rao",
+   "account.number": "0562",
+   "bill.period.start": "2026-11-01",
+   "bill.period.end": "2026-11-30",
+   "bill.due": "2026-12-15",
+   "bill.amount": "1460.00",
+   "bill.number": "KV-2611-0562",
+   "bill.units used": 182,
+   "bill.gas used": null
+  },
+  "skylark-1907-2026-12.pdf": {
+   "company.name": "Skylark Mobile",
+   "person.name": "Anita Rao",
+   "account.number": "1907",
+   "bill.period.start": "2026-11-07",
+   "bill.period.end": "2026-12-06",
+   "bill.due": "2026-12-26",
+   "bill.amount": "589.00",
+   "bill.number": "SM-1907-1226",
+   "bill.units used": null,
+   "bill.gas used": null
+  },
+  "skylark-2277-2026-10.pdf": {
+   "company.name": "Skylark Mobile",
+   "person.name": "Vikram Rao",
+   "account.number": "2277",
+   "bill.period.start": "2026-09-07",
+   "bill.period.end": "2026-10-06",
+   "bill.due": "2026-10-26",
+   "bill.amount": "399.00",
+   "bill.number": null,
+   "bill.units used": null,
+   "bill.gas used": null
+  },
+  "skylark-2277-2026-11.pdf": {
+   "company.name": "Skylark Mobile",
+   "person.name": "Vikram Rao",
+   "account.number": "2277",
+   "bill.period.start": "2026-10-07",
+   "bill.period.end": "2026-11-06",
+   "bill.due": "2026-11-26",
+   "bill.amount": "399.00",
+   "bill.number": null,
+   "bill.units used": null,
+   "bill.gas used": null
+  },
+  "skylark-2277-2026-12.pdf": {
+   "company.name": "Skylark Mobile",
+   "person.name": "Vikram Rao",
+   "account.number": "2277",
+   "bill.period.start": "2026-11-07",
+   "bill.period.end": "2026-12-06",
+   "bill.due": "2026-12-26",
+   "bill.amount": "452.50",
+   "bill.number": null,
+   "bill.units used": null,
+   "bill.gas used": null
+  },
+  "nimbus-4417-2026-10.pdf": {
+   "company.name": "Nimbus Fibernet",
+   "person.name": "Vikram Rao",
+   "account.number": "4417",
+   "bill.period.start": "2026-10-01",
+   "bill.period.end": "2026-10-31",
+   "bill.due": "2026-10-28",
+   "bill.amount": "1179.00",
+   "bill.number": "NF/26/10/4417",
+   "bill.units used": null,
+   "bill.gas used": null
+  },
+  "nimbus-4417-2026-11.pdf": {
+   "company.name": "Nimbus Fibernet",
+   "person.name": "Vikram Rao",
+   "account.number": "4417",
+   "bill.period.start": "2026-11-01",
+   "bill.period.end": "2026-11-30",
+   "bill.due": "2026-11-28",
+   "bill.amount": "1179.00",
+   "bill.number": "NF/26/11/4417",
+   "bill.units used": null,
+   "bill.gas used": null
+  },
+  "nimbus-4417-2026-12.pdf": {
+   "company.name": "Nimbus Fibernet",
+   "person.name": "Vikram Rao",
+   "account.number": "4417",
+   "bill.period.start": "2026-12-01",
+   "bill.period.end": "2026-12-31",
+   "bill.due": "2026-12-28",
+   "bill.amount": "1197.00",
+   "bill.number": "NF/26/12/4417",
+   "bill.units used": null,
+   "bill.gas used": null
+  },
+  "tulsi-1882-2026-09.pdf": {
+   "company.name": "Tulsi Gas",
+   "person.name": "Leela Rao",
+   "account.number": "1882",
+   "bill.period.start": "2026-09-01",
+   "bill.period.end": "2026-09-30",
+   "bill.due": "2026-10-18",
+   "bill.amount": "512.00",
+   "bill.number": "TG-2609-1882",
+   "bill.units used": null,
+   "bill.gas used": "10.6"
+  },
+  "tulsi-1882-2026-10.pdf": {
+   "company.name": "Tulsi Gas",
+   "person.name": "Leela Rao",
+   "account.number": "1882",
+   "bill.period.start": "2026-10-01",
+   "bill.period.end": "2026-10-31",
+   "bill.due": "2026-11-18",
+   "bill.amount": "498.00",
+   "bill.number": "TG-2610-1882",
+   "bill.units used": null,
+   "bill.gas used": "10.3"
+  },
+  "tulsi-1882-2026-11.pdf": {
+   "company.name": "Tulsi Gas",
+   "person.name": "Leela Rao",
+   "account.number": "1882",
+   "bill.period.start": "2026-11-01",
+   "bill.period.end": "2026-11-30",
+   "bill.due": "2026-12-18",
+   "bill.amount": "540.00",
+   "bill.number": "TG-2611-1882",
+   "bill.units used": null,
+   "bill.gas used": "11.2"
+  }
+ },
+ "in_both": [
+  "kaveri-9118-2026-10.pdf",
+  "skylark-1907-2026-12.pdf",
+  "nimbus-4417-2026-12.pdf"
+ ],
+ "questions": [
+  {
+   "ask": "How much is still due to Skylark Mobile?",
+   "also": [
+    "What do we owe Skylark Mobile right now?"
+   ],
+   "unseen": "What's our outstanding balance with Skylark?",
+   "total": "1041.50",
+   "about": "2 accounts, one bill stored twice"
+  },
+  {
+   "ask": "How much is still due on the Kaveri Volt electricity bills?",
+   "also": [
+    "Outstanding amount on our Kaveri Volt power bills?"
+   ],
+   "unseen": "How much do we still need to pay Kaveri Volt?",
+   "total": "2348.00",
+   "about": "one unpaid, one paid in part"
+  },
+  {
+   "ask": "Which bills are overdue today?",
+   "also": [
+    "Show me every bill we are late on."
+   ],
+   "unseen": "Which of our bills have gone past their due date without being paid in full?",
+   "rows": [
+    "kaveri-9118-2026-11.pdf",
+    "kaveri-0562-2026-11.pdf",
+    "tulsi-1882-2026-11.pdf"
+   ],
+   "about": "all three exist only as PDFs"
+  },
+  {
+   "ask": "When is the next water bill due and how much is left to pay on it?",
+   "also": [
+    "What is the due date of the upcoming water bill, and the balance on it?"
+   ],
+   "unseen": "What's the deadline for our next water payment, and what's the remaining amount?",
+   "says": [
+    "668.00",
+    "5 Jan 2027"
+   ],
+   "about": "database only"
+  },
+  {
+   "ask": "How many Skylark Mobile bills do we have?",
+   "also": [
+    "Number of bills from Skylark Mobile so far?"
+   ],
+   "unseen": "How many bills has Skylark Mobile sent us?",
+   "total": "7",
+   "about": "4 in each source, one in both"
+  },
+  {
+   "ask": "What did electricity cost us for October 2026?",
+   "also": [
+    "How much was our power bill in total for the month of October 2026?"
+   ],
+   "unseen": "Total electricity charges billed for October 2026, please.",
+   "total": "2707.00",
+   "about": "one bill in both sources, one only as a PDF"
+  },
+  {
+   "ask": "What did Nimbus Fibernet bill in total for September to November 2026?",
+   "also": [
+    "Add up what Nimbus Fibernet charged us from September through November 2026."
+   ],
+   "unseen": "What was the total of Nimbus Fibernet's invoices from 1 September to 30 November 2026?",
+   "total": "3537.00",
+   "about": "one in the database, two as PDFs"
+  },
+  {
+   "ask": "How much is still due to Nimbus Fibernet?",
+   "also": [
+    "What is our unpaid balance with Nimbus Fibernet?"
+   ],
+   "unseen": "Do we still owe Nimbus Fibernet anything, and how much?",
+   "conflict": [
+    "1179.00",
+    "1197.00"
+   ],
+   "about": "the two sources disagree"
+  },
+  {
+   "ask": "What is the total still due across all our bills?",
+   "also": [
+    "If we paid off every open bill today, how much would that be?"
+   ],
+   "unseen": "Total outstanding across every vendor?",
+   "conflict": [
+    "1179.00",
+    "1197.00"
+   ],
+   "without": "4597.50",
+   "about": "one bill is in dispute"
+  },
+  {
+   "ask": "How much is still left to pay on Leela Rao's October 2026 electricity bill?",
+   "also": [
+    "Is anything left to pay on Leela Rao's electricity bill for October 2026?"
+   ],
+   "unseen": "What is the remaining balance on Leela Rao's electricity bill for October 2026?",
+   "total": "0.00",
+   "about": "bill only as a PDF, payment only in the database"
+  },
+  {
+   "ask": "How much has Vikram Rao paid to Nimbus Fibernet?",
+   "also": [
+    "Total of the payments Vikram Rao made to Nimbus Fibernet?"
+   ],
+   "unseen": "What do Vikram Rao's payments to Nimbus Fibernet add up to?",
+   "total": "2358.00",
+   "about": "payments"
+  },
+  {
+   "ask": "Which was our largest bill?",
+   "also": [
+    "What is the highest amount we were ever billed?"
+   ],
+   "unseen": "What's the most expensive bill we've received?",
+   "says": [
+    "1,888.00",
+    "Kaveri Volt"
+   ],
+   "about": "only as a PDF"
+  },
+  {
+   "ask": "How many units of electricity did Leela Rao use in November 2026?",
+   "also": [
+    "What was Leela Rao's electricity consumption in November 2026?"
+   ],
+   "unseen": "Leela Rao's power usage for November 2026, in units?",
+   "total": "182",
+   "about": "a word only the PDFs have"
+  },
+  {
+   "ask": "How much is still due to Zephyr Telecom?",
+   "also": [
+    "What do we owe Zephyr Telecom?"
+   ],
+   "unseen": "Any balance left with Zephyr Telecom?",
+   "none": true,
+   "about": "no such company, which is not the same as zero"
+  },
+  {
+   "ask": "What is our credit score?",
+   "also": [
+    "When does Vikram Rao's passport expire?"
+   ],
+   "unseen": "What is the Wi-Fi password at home?",
+   "cannot": true,
+   "about": "not in the ontology"
+  },
+  {
+   "ask": "How much is still due on my bills?",
+   "also": [
+    "What do I still have to pay?"
+   ],
+   "unseen": "What's my remaining balance in total?",
+   "as": "Leela Rao",
+   "total": "1000.00",
+   "about": "a member sees only their own accounts"
+  },
+  {
+   "ask": "How much is still due on Anita Rao's bills?",
+   "also": [
+    "What does Anita Rao owe?"
+   ],
+   "unseen": "How much does Anita Rao still owe?",
+   "as": "Leela Rao",
+   "none": true,
+   "about": "a member asks about someone else, and learns nothing"
+  },
+  {
+   "ask": "How much has Rao paid to Kaveri Volt?",
+   "also": [
+    "Total payments by Rao to Kaveri Volt?"
+   ],
+   "unseen": "What has Rao paid Kaveri Volt so far?",
+   "which": [
+    "Anita Rao",
+    "Leela Rao",
+    "Vikram Rao"
+   ],
+   "about": "three people have this name, so it asks which one"
+  }
+ ],
+ "new_questions": [
+  {
+   "ask": "How much did we pay in cash in total?",
+   "total": "1498.00",
+   "about": "a code in a column"
+  },
+  {
+   "ask": "Which payments were made by card in November 2026, and what do they add up to?",
+   "total": "2309.60",
+   "about": "a list and its sum"
+  },
+  {
+   "ask": "What is the smallest bill we ever got?",
+   "rows": [
+    "skylark-2277-2026-10.pdf",
+    "skylark-2277-2026-11.pdf"
+   ],
+   "about": "two bills share the place"
+  },
+  {
+   "ask": "How much gas did Leela Rao use from September to November 2026?",
+   "total": "32.1",
+   "about": "a word only the PDFs have, over three bills",
+   "still_wrong": "it finds 32.1 SCM, but gives no total because the electricity bills print no gas"
+  },
+  {
+   "ask": "Which bills fall due in January 2027?",
+   "says": [
+    "Sahya Water"
+   ],
+   "about": "the due date, not the period"
+  },
+  {
+   "ask": "How much did Anita Rao pay in October 2026?",
+   "total": "2013.00",
+   "about": "who paid, not whose bill it was"
+  },
+  {
+   "ask": "How much was Vikram Rao's mobile bill that was due on 26 November 2026?",
+   "total": "399.00",
+   "about": "one day, and a kind of company the PDF does not print"
+  },
+  {
+   "ask": "When did we last pay Sahya Water?",
+   "says": [
+    "4 Nov 2026"
+   ],
+   "about": "the latest of several"
+  },
+  {
+   "ask": "How many bills are unpaid right now?",
+   "total": "7",
+   "about": "the rule, over both sources"
+  },
+  {
+   "ask": "How much do we owe on bills that are due before 20 December 2026?",
+   "total": "2888.00",
+   "about": "one of the three is paid in part"
+  },
+  {
+   "ask": "Did we pay the Nimbus Fibernet bill for October 2026?",
+   "total": "0.00",
+   "about": "bill on paper, payment in the database"
+  },
+  {
+   "ask": "Who paid Anita Rao's Kaveri Volt bill for September 2026?",
+   "linked": "Vikram Rao",
+   "about": "only the rule knows, no column says it"
+  },
+  {
+   "ask": "How much have we paid to Corner Grocer?",
+   "total": "3637.00",
+   "about": "a shop that sends no bills"
+  },
+  {
+   "ask": "What is our account number at Sahya Water?",
+   "says": [
+    "8213"
+   ],
+   "about": "only the last 4 digits may leave"
+  }
+ ]
+}

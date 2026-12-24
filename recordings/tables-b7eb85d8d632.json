@@ -1,0 +1,45 @@
+{
+ "job": "tables",
+ "think": false,
+ "seconds": 14.1,
+ "tokens": 439,
+ "prompt": "These are the tables of one database, with a few sample rows.\n\napp_log (2 rows)\n  columns: id integer, at timestamp without time zone, level text, msg text\n  id=1, at=2026-12-01 08:00:00, level=info, msg=nightly backup done\n  id=2, at=2026-12-02 08:00:00, level=warn, msg=disk 81% full\n\nconnections (5 rows)\n  columns: id integer, vendor_id integer, owner_ref integer, acct_no text, opened_on date\n  id=1, vendor_id=1, owner_ref=1, acct_no=4417229118, opened_on=2019-04-01\n  id=2, vendor_id=1, owner_ref=3, acct_no=4417230562, opened_on=2020-04-02\n  id=3, vendor_id=2, owner_ref=1, acct_no=9100881907, opened_on=2021-04-03\n  id=4, vendor_id=3, owner_ref=2, acct_no=NF204417, opened_on=2022-04-04\n\ninv_mst (14 rows)\n  columns: inv_id integer, conn_id integer, inv_no text, frm_dt date, to_dt date, due_dt date, amt numeric, curr character, created_at timestamp without time zone\n  inv_id=2001, conn_id=1, inv_no=KV-2607-9118, frm_dt=2026-07-01, to_dt=2026-07-31, due_dt=2026-08-15, amt=1642.00, curr=INR, created_at=2026-08-01 09:00:00\n  inv_id=2002, conn_id=1, inv_no=KV-2608-9118, frm_dt=2026-08-01, to_dt=2026-08-31, due_dt=2026-09-15, amt=1718.00, curr=INR, created_at=2026-09-01 09:01:00\n  inv_id=2003, conn_id=1, inv_no=KV-2609-9118, frm_dt=2026-09-01, to_dt=2026-09-30, due_dt=2026-10-15, amt=1595.00, curr=INR, created_at=2026-10-01 09:02:00\n  inv_id=2004, conn_id=1, inv_no=KV-2610-9118, frm_dt=2026-10-01, to_dt=2026-10-31, due_dt=2026-11-15, amt=1759.00, curr=INR, created_at=2026-11-01 09:03:00\n\nmembers (3 rows)\n  columns: id integer, full_nm text, mobile text\n  id=1, full_nm=Anita Rao, mobile=90000 11111\n  id=2, full_nm=Vikram Rao, mobile=90000 22222\n  id=3, full_nm=Leela Rao\n\ntxn (22 rows)\n  columns: txn_id integer, txn_dt date, amt numeric, payee integer, paid_by integer, mode text, inv_ref text\n  txn_id=9001, txn_dt=2026-08-11, amt=1642.00, payee=1, paid_by=1, mode=upi\n  txn_id=9002, txn_dt=2026-09-03, amt=640.00, payee=4, paid_by=1, mode=upi\n  txn_id=9003, txn_dt=2026-09-09, amt=1718.00, payee=1, paid_by=1, mode=upi\n  txn_id=9004, txn_dt=2026-09-20, amt=589.00, payee=2, paid_by=1, mode=card\n\nvendors (6 rows)\n  columns: id integer, vname text, cat character\n  id=1, vname=Kaveri Volt, cat=E\n  id=2, vname=Skylark Mobile, cat=M\n  id=3, vname=Nimbus Fibernet, cat=N\n  id=4, vname=Sahya Water, cat=W\n\nFor each table:\n- one_row_is: what ONE ROW stands for in the real world, in one short line.\n- class: a short name for that thing, one or two English words, singular, like Shipment or WarehouseShelf. Use the word people in this business say, not the table's name. Two tables only share a class if their rows are the same kind of thing.\n- keep: false if the table only serves the software (logs, jobs, sessions), true if people would ask questions about it.",
+ "reply": {
+  "app_log": {
+   "why": "This table stores system-level log entries (timestamps, severity levels, messages) that are useful for IT monitoring and debugging but not for business questions.",
+   "one_row_is": "A single system log entry recorded at a point in time.",
+   "class": "LogEntry",
+   "keep": false
+  },
+  "connections": {
+   "why": "This table maps each service connection (account) to a vendor and an owner (member), which is core business data about who is subscribed to what service.",
+   "one_row_is": "A service account linking a member to a vendor.",
+   "class": "Connection",
+   "keep": true
+  },
+  "inv_mst": {
+   "why": "This table holds billing invoices tied to connections, with amounts, periods, and due dates — essential for tracking what customers owe.",
+   "one_row_is": "A single invoice issued for a billing period on a connection.",
+   "class": "Invoice",
+   "keep": true
+  },
+  "members": {
+   "why": "This table stores the people (members/owners) who hold connections, which is fundamental business data.",
+   "one_row_is": "A person registered in the system.",
+   "class": "Member",
+   "keep": true
+  },
+  "txn": {
+   "why": "This table records every payment transaction made by members, which is critical for understanding cash flow and payment status.",
+   "one_row_is": "A single payment made by a member to a vendor.",
+   "class": "Payment",
+   "keep": true
+  },
+  "vendors": {
+   "why": "This table lists the service providers (electricity, mobile, internet, water) that the business deals with — core reference data.",
+   "one_row_is": "A service provider company.",
+   "class": "Vendor",
+   "keep": true
+  }
+ }
+}
