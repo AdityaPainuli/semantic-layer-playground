@@ -1,4 +1,4 @@
-"""Questions over both sources at once. The first test asks every question in data/truth.json, in all its wordings."""
+"""Questions over both sources at once. The first tests ask every question in data/truth.json and data/questions.json."""
 
 import pytest
 
@@ -7,7 +7,7 @@ from semlayer.connectors import connect
 from semlayer.context.answer import ADMIN, answer, person, work
 from semlayer.context.facts import World
 from semlayer.context.sources import open_sources
-from semlayer.evaluate import right, wordings
+from semlayer.evaluate import run, without, wordings, wrong_answers
 from semlayer.knowledge.store import system
 
 ASK = "How many Skylark Mobile bills do we have?"
@@ -18,20 +18,45 @@ LATE = "Which bills are overdue today?"
 def ask(packs, domain):
     """A request in ontology words, straight to the code. No model."""
 
-    def run(about, filters=(), give="count", measure=None, show=(), actor=ADMIN, without=None):
+    def run(about, filters=(), give="count", measure=None, show=(), actor=ADMIN):
         request = {"why": "", "about": about, "give": give, "measure": measure, "show": list(show), "filters": list(filters)}
-        some = {key: p for key, p in packs.items() if key[1] != without}
-        return work(domain, some, request | {"order_by": None, "order": None, "first": 0}, actor, config.today())
+        return work(domain, packs, request | {"order_by": None, "order": None, "first": 0}, actor, config.today())
 
     return run
 
 
+@pytest.fixture(scope="module")
+def results(signed):
+    return {(r["ask"], r.get("as")): r for r in run(wordings())}
+
+
 @pytest.mark.parametrize("q", wordings(), ids=lambda q: q["ask"])
-def test_question(signed, q):
-    out = answer(q["ask"], person(q.get("as")))
-    if "still_wrong" in q and not right(q, out):
+def test_question(results, q):
+    r = results[q["ask"], q.get("as")]
+    if "still_wrong" in q and not r["right"]:
         pytest.xfail(q["still_wrong"])
-    assert right(q, out), out["text"]
+    assert r["right"], r["answer"]["text"]
+
+
+# Nothing in the other source shows that something is missing here. The answer says which dates it covers.
+UNNOTICED = {
+    "paper-bills": {"What did Nimbus Fibernet bill us for December 2026?", "how much is the broadband bill for this month?"},
+    "client-db": {
+        "What did Nimbus Fibernet bill us for December 2026?",
+        "How many bills has Skylark Mobile sent us?",
+        "Number of bills from Skylark Mobile so far?",
+        "How many bills do I have?",
+        "what was the highest Skylark bill?",
+    },
+}
+
+
+@pytest.mark.parametrize("gone", UNNOTICED)
+def test_with_a_source_that_was_never_connected(signed, gone):
+    """Where this began: with the payments out of reach every bill looked unpaid, and the sum looked fine."""
+    with without(gone):
+        wrong = wrong_answers(run(wordings()))
+    assert {r["ask"] for r in wrong} <= UNNOTICED[gone], [(r["ask"], r["answer"]["text"]) for r in wrong]
 
 
 def test_the_model_may_not_make_up_a_name(domain, named):
@@ -68,23 +93,24 @@ def test_a_renamed_column_pauses_its_words_and_nothing_else(signed, owner):
     owner("alter table inv_mst rename column due_dt to pay_until", "alter table inv_mst rename column pay_until to due_dt")
     assert answer(ASK)["status"] == "answered"
     late = answer(LATE)
-    assert late["status"] == "unavailable" and not late["rows"]
-    assert any("inv_mst.due_dt is no longer in client-db" in g for g in late["gaps"])
+    assert late["status"] == "not_enough" and not late["rows"]
+    assert "nv_mst.due_dt is no longer in client-db" in late["text"]
 
 
 def test_a_word_only_shown_can_be_missing_in_one_source(ask, named, owner):
     owner("alter table inv_mst rename column due_dt to pay_until", "alter table inv_mst rename column pay_until to due_dt")
     cls, due = named("bill.due")
     out = ask(cls, give="list", show=[due])
-    assert out["status"] == "partial" and len(out["rows"]) == 25
+    assert out["status"] == "answered" and len(out["rows"]) == 25
     assert sum(r["shown"][due] == "unknown" for r in out["rows"]) == 11
+    assert any("is not known for 11 of 25" in n for n in out["notes"]) and any("no longer in client-db" in g for g in out["gaps"])
 
 
 def test_records_that_cannot_be_told_apart_are_not_counted(ask, named, owner):
     """Without the company's name the 3 bills that are in both sources would count twice."""
     owner("alter table vendors rename column vname to title", "alter table vendors rename column title to vname")
     out = ask(named("bill.amount")[0])
-    assert out["status"] == "unavailable" and "total" not in out
+    assert out["status"] == "not_enough" and "total" not in out
 
 
 @pytest.fixture
@@ -92,16 +118,18 @@ def down(monkeypatch):
     monkeypatch.setattr(config, "CLIENT_DB", "postgresql://client_reader:reader@127.0.0.1:1/client")
 
 
-def test_a_source_that_is_down_is_a_gap_and_not_a_zero(ask, named, down):
+def test_a_source_that_is_down_is_not_a_source_without_records(ask, named, down):
+    """The PDFs alone have 14 bills. That is a number, but not the answer."""
     out = ask(named("bill.amount")[0])
-    assert out["status"] == "partial" and out["total"] == "14"
+    assert out["status"] == "not_enough" and "total" not in out and not out["rows"]
+    assert "client-db could not be read just now, and it holds" in out["text"]
     assert any("client-db could not be read" in g for g in out["gaps"])
 
 
 def test_no_sum_when_the_payments_cannot_be_read(signed, down):
     """Every bill would look unpaid."""
     out = answer("How much is still due to Skylark Mobile?")
-    assert out["status"] == "unavailable" and "total" not in out and not out["rows"]
+    assert out["status"] == "not_enough" and "total" not in out and not out["rows"]
     assert "payments" in out["text"]
 
 
@@ -123,16 +151,6 @@ def test_the_full_account_number_never_leaves_the_clients_database(ask, named):
     assert all("regexp_replace" in q["sql"] for q in out["sql"] if q["class"] == cls)
 
 
-def test_payments_without_their_bill_are_mentioned(domain, ask, named):
-    """With the database alone, payments for bills that exist only on paper have no place to go. The answer says so."""
-    cls, _ = named("bill.amount")
-    company = next(w for w in domain.words(cls) if domain.end_of(cls, w) == named("company.name"))
-    left = next(iter(domain.metrics))
-    out = ask(cls, [(company, "is", "Kaveri Volt")], give="total", measure=left, without="paper-bills")
-    assert any("found no match" in n for n in out["notes"])
-    assert not ask(cls, [(company, "is", "Kaveri Volt")], give="total", measure=left)["notes"][1:]
-
-
 def test_the_client_database_is_only_read(signed):
     for sql in ("delete from txn", "update inv_mst set amt = 0", "create table x (id int)"):
         with pytest.raises(Exception, match="read-only transaction|permission denied"):
@@ -142,7 +160,7 @@ def test_the_client_database_is_only_read(signed):
 def test_a_value_is_never_part_of_the_sql(ask, named):
     cls, word = named("company.name")
     out = ask(cls, [(word, "is", "x'; drop table vendors; --")])
-    assert out["status"] == "none"
+    assert out["status"] == "not_enough"
     assert connect("client-db").run("select count(*) n from vendors")[0]["n"] == 6
     assert all("drop" not in q["sql"] for q in out["sql"])
 

@@ -4,27 +4,39 @@
 2. read     live from the client's database, and from our own Postgres for documents
 3. combine  the same thing in two sources is one record. If they disagree, both values are kept
 4. rules    links, sums and terms the ontology defines
-5. answer   a sentence written from the values, with the place each value came from and what is missing
+5. check    is there enough to answer? If not, the person hears what is missing and gets no answer
+6. answer   a sentence written from the values, with the place each value came from
 """
 
+from dataclasses import dataclass, field
+from datetime import date
 from decimal import Decimal
 
 from semlayer import config
 from semlayer.audit import receipts
 from semlayer.context import ask, rules
+from semlayer.context import completeness as enough
 from semlayer.context.facts import World
 from semlayer.context.sources import open_sources
+from semlayer.context.wording import describe, names_of, plural, spoken, title, writer
 from semlayer.governance import policy
 from semlayer.knowledge.records import quotes
 from semlayer.knowledge.store import system
 from semlayer.packs import store
 from semlayer.packs.domain import Domain
 from semlayer.packs.envelope import fingerprint
-from semlayer.packs.mapping import address, gives, words_in
+from semlayer.packs.mapping import address, words_in
 from semlayer.values import name_norm, norm, parse, show
 
 ADMIN = {"name": "Admin", "role": "admin"}
-NOT_ZERO = "That is not the same as zero."
+NOT_ENOUGH = "There is not enough data to answer that."
+NOT_THIS = "I cannot work that out."
+LEFT_OUT = {
+    ask.NO_WORD: "Nothing here is about {}.",
+    ask.MISREAD: "I read it as {}, and I am not sure that you mean that.",
+    ask.SECOND: "I answer one question at a time. Ask {} on its own.",
+    ask.OTHER_SUM: "I can list, count, add up and find the largest or the latest, but not {}.",
+}
 
 
 class NotFound(Exception):
@@ -49,7 +61,9 @@ def answer(question, actor=ADMIN):
     out = {"question": question, "actor": actor, "request": ask.plain(request)}
     out |= {"rows": [], "notes": [], "gaps": [], "sql": [], "places": []}
     if "cannot" in request:
-        out |= {"status": "cannot", "text": f"I cannot answer that. {request['cannot'].rstrip('.')}."}
+        out |= refused([f"{request['cannot'].rstrip('.')}."])
+    elif request["left_out"]:
+        out |= not_covered(request["left_out"])
     else:
         try:
             out |= work(domain, packs, request, actor, today)
@@ -63,58 +77,118 @@ def answer(question, actor=ADMIN):
 def work(domain, packs, request, actor, today):
     cls = request["about"]
     rule_of = lambda c: policy.scope(packs[("governance", config.WORKSPACE["domain"])], domain, actor, c)  # noqa: E731
-    rule = rule_of(cls)  # refuses here, before any query is built
+    rule = [r] if (r := rule_of(cls)) else []  # refuses here, before any query is built
     scope = f"only what leads to {actor['name']}" if rule else "every row"
-    must, never = spelled_out(domain, cls, request["filters"], today)
-    asked = [request["measure"], request["order_by"], *(f[0] for f in must), *(t[0] for x in never for t in x)]
+    own, terms, never = spelled_out(domain, cls, request["filters"], today)
+    asked = [request["measure"], request["order_by"], *(f[0] for f in [*own, *terms]), *(f[0] for tests in never for f in tests)]
     asked, shown = ([w for w in dict.fromkeys(some) if w and w not in domain.terms_of(cls)] for some in (asked, request["show"]))
     words = list(dict.fromkeys([*asked, *shown]))
     receipts.fact_read(actor, "answer a question", cls, words, scope)
     sources, gaps = open_sources(domain, packs)
-    world, behind = World(domain, sources), leans_on(domain, cls, asked, shown)
-    out = {"status": "answered", "scope": scope, "places": places(domain, packs, cls, words), "notes": []}
+    world = World(domain, sources)
+    out = {"status": "answered", "scope": scope, "places": places(domain, packs, cls, words), "rows": [], "notes": []}
+    reasons = []
     try:
-        filters = [(w, *readable(world, cls, w, test, v, rule_of, out["notes"])) for w, test, v in must]
-        records, linked, rule_note = gather(world, cls, words, [*filters, *([rule] if rule else [])], never, rule_of)
-        out |= give(world, request, records, linked)
-        out["rule"] = rule_note
-        out["notes"] += both_note(records, cls) + loose_ends(rule_note)
+        filters = [(w, *readable(world, cls, w, test, v, rule_of, out["notes"])) for w, test, v in own]
+        found = gather(world, cls, words, [*filters, *terms], rule, never, rule_of)
+        reasons, doubtful = conclude(world, packs, request, found, filters, terms, never, rule, gaps, today, rule_of, out)
+        out["rule"] = found.rule
     except NotFound as error:
-        out |= {"status": "none", "text": f"{error} {NOT_ZERO}", "rows": []}
+        reasons, doubtful = [str(error)], []
     except WhichOne as error:
-        out |= {"status": "which", "text": str(error), "rows": []}
+        out |= {"status": "which"} | said(str(error))
+    # A source that is down or a word nobody holds explains everything else, so it is the only thing said.
+    behind, metrics = leans_on(domain, cls, asked, shown), [w for w in words if w in domain.metrics]
+    if blind := enough.words(world, behind, metrics, gaps):
+        reasons, doubtful = blind, []
+    if reasons:
+        for made in ("total", "sums"):
+            out.pop(made, None)
+        out |= refused(reasons) | {"rows": doubtful, "notes": []}
     out["gaps"] = [f"{s} could not be read ({why})" for s, why in world.lost.items()]
     out["gaps"] += [f"{word}: {n} value{'s' * (n > 1)} in {s} could not be read" for (s, word), n in world.unread.items()]
-    read_as = {r["class"] for p in packs.values() for r in p["body"].get("records", {}).values()}
-    out["gaps"] += [g["why"] for g in gaps if (g.get("held") and cls in read_as) or g.get("paused") in behind]
-    if missing := out_of_reach(packs, world, behind):
-        for made in ("total", "sums", "conflict", "without"):
-            out.pop(made, None)
-        out |= {"status": "unavailable", "rows": [], "notes": []} | said(f"I cannot answer that right now. {missing}")
-    elif out["gaps"] and out["status"] == "answered":
-        out["status"] = "partial"
+    out["gaps"] += [g["why"] for g in gaps if g.get("paused") in behind and not any(g["why"][1:] in r for r in reasons)]
     out["sql"] = [{**q, "params": [sorted(p) if isinstance(p, set) else p for p in q["params"]]} for q in world.log]
     cite(out["rows"])
     return out
+
+
+def conclude(world, packs, request, found, filters, terms, never, rule, gaps, today, rule_of, out):
+    """Checks if there is enough, and writes the answer into out if so. Returns (reasons, the rows behind them)."""
+    cls, domain, measure = request["about"], world.domain, request["measure"]
+    words = [w for w in dict.fromkeys([measure, *request["show"], request["order_by"]]) if w]
+    rows_of = lambda records: [row(world, cls, r, words, found.linked) for r in records]  # noqa: E731
+    # Who, what and when. If the question gives a record's own name or number, no other record can belong in the answer.
+    subject = [f for f in filters if "." in f[0] or domain.type_of(cls, f[0]) in (*ask.NAMES, "date", "period")]
+    by_its_name = any("." not in f[0] and domain.type_of(cls, f[0]) in ask.NAMES for f in filters)
+
+    reasons, chosen = enough.records(world, cls, found.sure, found.maybe), found.sure
+    if request["order_by"]:
+        chosen, why = enough.order(world, cls, found.sure, request)
+        reasons += why
+    rows, doubtful = rows_of(chosen), rows_of(r for r, _ in found.maybe)
+    # A sum needs every number. In a list one value may be missing, but not all of what was asked for.
+    all_unsure = [w for w in request.get("asked", request["show"][:1]) if rows and len(enough.unsure(rows, w)) == len(rows)]
+    for word in [measure] if measure else all_unsure:
+        reasons += enough.numbers(cls, word, rows)
+        doubtful += [r for r in enough.unsure(rows, word) if r not in doubtful]
+        out["conflict"] = [e["value"] for r in rows for e in r["either"].get(word, [])]
+    remarks = []
+    if not by_its_name:
+        needed, tests = [cls, *found.linked_classes], [*filters, *terms]
+        why, remarks = enough.files(world, packs, needed, gaps, cls, filters, rule)
+        reasons += why + enough.time(world, cls, tests, [f for f in subject if "." in f[0]], rule, today)
+        reasons += enough.leftovers(world, cls, found.scope, found.placed, tests, lambda c: seen_by(world, c, rule_of))
+    state, told = spoken(domain, request)
+    if not rows and not reasons:
+        sure = enough.none_for_sure(world, cls, subject, len(subject) < len(filters) or terms or never, rule)
+        if not sure:
+            return [f"No source has {enough.a(cls)}{told}."], doubtful
+        out |= ({"total": "0"} if request["give"] != "list" else {}) | said(f"No {state}{plural(cls, 1)} found{told}. {sure}")
+    if reasons or not rows:
+        return list(dict.fromkeys(reasons)), doubtful
+    out |= give(world, request, rows, state, told)
+    out["notes"] += both_note(found.sure, cls) + remarks + enough.beside(world, cls, request, found, rows, filters)
+    return [], []
+
+
+def refused(reasons, first=NOT_ENOUGH, status="not_enough"):
+    """No answer, and why. Never a part of an answer: half a sum looks like a whole one."""
+    return {"status": status} | said("\n".join([first, *reasons]))
+
+
+def not_covered(left_out):
+    """The request does not hold the whole question, so its answer would be the answer to another question."""
+    parts = {}
+    for part, reason in left_out:
+        parts.setdefault(reason, []).append(f'"{part}"')
+    if ask.NO_WORD in parts:
+        parts.pop(ask.MISREAD, None)  # it was taken for something else because there is no word for it
+    reasons = [LEFT_OUT[reason].format(enough.listed(dict.fromkeys(names))) for reason, names in parts.items()]
+    return refused(reasons) if parts.keys() & {ask.NO_WORD, ask.MISREAD} else refused(reasons, NOT_THIS, "cannot")
 
 
 # ---------- filters ----------
 
 
 def spelled_out(domain, cls, filters, today):
-    """A term such as late stands for the tests the ontology gives it: (what must hold, groups that must not all hold)."""
-    must, never = [], []
+    """A term such as late stands for the tests the ontology gives it: (plain filters, tests that must hold, groups that
+    must not all hold)."""
+    own, must, never = [], [], []
     for word, test, value in filters:
         term = domain.terms_of(cls).get(word)
         if not term:
-            must.append((word, test, value))
+            if test == "within" and value[1] == today and domain.type_of(cls, word) == "period":
+                value = [value[0], date.max]  # "so far" also means the period that is running now
+            if test != "within" or enough.span(test, value) != (None, None):
+                own.append((word, test, value))
             continue
         tests = [(t["path"], t["test"], today if t["value"] == "today" else Decimal(t["value"])) for t in term["tests"]]
         if norm(value) == "yes":
             must += tests
         else:
             never.append(tests)
-    return must, never
+    return own, must, never
 
 
 def readable(world, cls, word, test, value, rule_of, notes):
@@ -138,13 +212,13 @@ def readable(world, cls, word, test, value, rule_of, notes):
     rule = rule_of(end)
     typed, limit = domain.compared(end, field, value), [rule] if rule else []
     exact = domain.spellings(end, typed)
-    if world.load(end, [field], [(field, "one of", exact), *limit]):
+    if world.load(end, [field], [(field, "one of", exact)], limit):
         return "one of", exact
     # Not the full name. A part of it is fine when only one name has it.
-    like = {domain.compared(end, field, r[field]): r[field] for r in world.load(end, [field], [(field, "like", typed), *limit])}
+    like = {domain.compared(end, field, r[field]): r[field] for r in world.load(end, [field], [(field, "like", typed)], limit)}
     if not like:
         an = "an" if thing[0] in "aeiou" else "a"
-        raise NotFound(f"{'Nothing you may see' if limit else 'No source'} has {an} {thing} like '{value}'.")
+        raise NotFound(f'{"Nothing you may see" if limit else "No source"} has {an} {thing} like "{value}".')
     if len(like) > 1:
         raise WhichOne(f"Which {thing} do you mean: {', '.join(sorted(like.values()))}?")
     ((found, name),) = like.items()
@@ -155,42 +229,60 @@ def readable(world, cls, word, test, value, rule_of, notes):
 # ---------- records, with the rules of the ontology applied ----------
 
 
-def gather(world, cls, words, filters, never, rule_of):
-    """(records that pass, what is linked to each, how the rule did)."""
+@dataclass
+class Found:
+    """What was read for one question."""
+
+    sure: list = field(default_factory=list)  # records that pass every filter
+    maybe: list = field(default_factory=list)  # (record, doubts): nobody can tell if it passes
+    scope: list = field(default_factory=list)  # the same before what the rules say, such as still open
+    linked: dict = field(default_factory=dict)  # what belongs to each record, in words
+    placed: dict = field(default_factory=dict)  # how each rule was settled
+    linked_classes: list = field(default_factory=list)  # what the rules add up, such as payments
+    rule: dict | None = None  # how the last rule did, for the page
+
+
+def gather(world, cls, words, filters, rule, never, rule_of):
+    """Reads the records and applies the rules of the ontology. Nothing is left out in silence: see Found.maybe."""
     domain, named = world.domain, names_of(world.domain, cls)
     metrics, base = [w for w in words if w in domain.metrics], [w for w in words if w not in domain.metrics]
+    out = Found()
     if not metrics:
-        records = world.load(cls, [*base, *named], filters)
-        return [r for r in records if not any(world.holds(cls, r, tests) for tests in never)], {}, None
-    linked, note, records = {}, None, None
+        sure, maybe = world.split(cls, [*base, *named], filters, rule)
+        judged = [(r, True, []) for r in sure] + [(r, None, doubts) for r, doubts in maybe]
+        out.scope = [r for r, *_ in judged]
     for name in metrics:
         metric = domain.metrics[name]["value"]
         relation = domain.relations[rules.relation_of(metric)]
         start = relation["from"]
-        left_words, right_words = rules.needed(relation)
-        # Other records of the same kind compete for the same payment, so only filters both sides share can go first.
-        tied = rules.carry(relation, filters)
-        records = world.load(cls, [*base, *named, *right_words, *rules.words_of(metric)], [mine for mine, _ in tied])
-        lefts = world.load(start, [*left_words, *names_of(domain, start)], [theirs for _, theirs in tied])
-        done, unclear = rules.settle(world, relation, lefts, records)
+        out.linked_classes.append(start)
+        placed = rules.place(world, relation, filters, names_of(domain, start), [*base, *named, *rules.words_of(metric)])
+        lefts, records, done, _ = out.placed[relation["name"]] = placed
         may_see = seen_by(world, start, rule_of)
         for r in records:
             mine = [(x, done[id(x)][1]) for x in lefts if id(x) in done and done[id(x)][0] is r]
             r[name] = rules.work_out(metric, r, [x for x, _ in mine])
             r["#differs"] = r["#differs"] | either(name, metric, r, [x for x, _ in mine])
-            linked[id(r)] = [link_text(world, start, x, step, may_see(x)) for x, step in mine]
-        note = {"name": relation["name"], "left": start, "right": cls, "left_rows": len(lefts), "steps": {}}
+            out.linked[id(r)] = [link_text(world, start, x, step, may_see(x)) for x, step in mine]
+        out.rule = {"name": relation["name"], "left": start, "right": cls, "left_rows": len(lefts), "steps": {}}
         for _, step in done.values():
-            note["steps"][step] = note["steps"].get(step, 0) + 1
-        # A left record that shares the sure facts with a record in the answer but found no place has to be mentioned.
-        late = [world.through_link(cls, *f) for f in filters]
-        records = [r for r in records if world.holds(cls, r, late) and not any(world.holds(cls, r, t) for t in never)]
-        ours = {id(r) for r in records}
-        close = [x for x in lefts if id(x) not in done and any(rules.related(world, relation, x, r) for r in records)]
-        several = [x for x, fits, _ in unclear if any(id(r) in ours for r in fits)]
-        note["several"] = [describe(world, start, x) if may_see(x) else "one you may not open" for x in several]
-        note["none"] = [describe(world, start, x) if may_see(x) else "one you may not open" for x in close if x not in several]
-    return records, linked, note
+            out.rule["steps"][step] = out.rule["steps"].get(step, 0) + 1
+        first = [f for f in filters if f[0] not in domain.metrics]
+        ready, limit = ([world.through_link(cls, *f) for f in some] for some in (filters, rule))
+        seen = [r for r in records if world.holds(cls, r, rule, limit)]
+        ready_first = [r for f, r in zip(filters, ready, strict=True) if f in first]
+        out.scope = [r for r in seen if world.judge(cls, r, first, ready_first)[0] is not False]
+        judged = [(r, *world.judge(cls, r, filters, ready)) for r in out.scope]
+    for r, passes, doubts in judged:
+        ruled_out = [world.judge(cls, r, tests) for tests in never]
+        if passes is False or any(met for met, _ in ruled_out):
+            continue
+        doubts = [*doubts, *(d for met, why in ruled_out if met is None for d in why)]
+        if doubts:
+            out.maybe.append((r, doubts))
+        else:
+            out.sure.append(r)
+    return out
 
 
 def seen_by(world, cls, rule_of):
@@ -199,8 +291,9 @@ def seen_by(world, cls, rule_of):
         rule = rule_of(cls)
     except policy.Denied:
         return lambda record: False
-    limit = [world.through_link(cls, *rule)] if rule else []
-    return lambda record: world.holds(cls, record, limit)
+    limit = [rule] if rule else []
+    ready = [world.through_link(cls, *f) for f in limit]
+    return lambda record: world.holds(cls, record, limit, ready)
 
 
 def link_text(world, cls, record, step, visible):
@@ -218,57 +311,18 @@ def either(name, metric, record, linked):
     return {name: out} if out else {}
 
 
-def names_of(domain, cls):
-    """The words that tell a person which record this is: the key, through its links, with names as written."""
-    refs, out = domain.refs(cls), []
-    key = domain.classes[cls]["identity"]["key"]
-    for word in key or [*(w for w, k in domain.words(cls, 0).items() if k in ("date", "money")), *refs]:
-        if word in refs:
-            out += [f"{word}.{w}" for w in names_of(domain, refs[word])]
-        else:
-            derived = domain.field(cls, word).get("derived")
-            out.append(derived["args"][0]["path"] if derived else word)
-    return out
-
-
-def describe(world, cls, record):
-    out = []
-    for word in names_of(world.domain, cls):
-        value, kind = world.value(cls, record, word), world.domain.type_of(cls, word)
-        if value is None:
-            continue
-        if kind == "period":
-            out.append(f"{show(value[0])} to {show(value[1])}")
-        else:
-            out.append(f"no. ..{value}" if kind == "masked_ref" else show(value, record.get(f"{word}.currency")))
-    return ", ".join(out)
-
-
 # ---------- the answer ----------
 
 
-def give(world, request, records, linked):
+def give(world, request, rows, state, asked):
+    """The answer, once it is certain that there is one."""
     cls, what = request["about"], request["measure"]
-    if request["order_by"]:
-        known = [r for r in records if world.value(cls, r, request["order_by"]) is not None]
-        records = sorted(
-            known, key=lambda r: world.value(cls, r, request["order_by"]), reverse=request["order"].startswith("largest")
-        )
-        if 0 < request["first"] < len(records):
-            last = world.value(cls, records[request["first"] - 1], request["order_by"])  # equal ones share a place
-            records = [
-                r for n, r in enumerate(records) if n < request["first"] or world.value(cls, r, request["order_by"]) == last
-            ]
-    words = [w for w in dict.fromkeys([what, *request["show"], request["order_by"]]) if w]
-    rows = [row(world, cls, r, words, linked) for r in records]
-    state, asked = spoken(world.domain, request)
-    if not rows:
-        return {"rows": [], "status": "none"} | said(f"No {state}{plural(cls, 1)} found{asked}. {NOT_ZERO}")
     if request["give"] == "count":
         return {"rows": rows, "total": str(len(rows))} | said(f"{len(rows)} {state}{plural(cls, len(rows))}{asked}.")
     if request["give"] == "total":
         return {"rows": rows} | total(cls, what, rows, state, asked, writer(world.domain, cls, what))
     numbers = [w for w in request["show"] if world.domain.type_of(cls, w) in ask.NUMBERS] if len(rows) > 1 else []
+    numbers = [w for w in numbers if not enough.unsure(rows, w)]  # no sum if one of them is missing
     write = {w: writer(world.domain, cls, w) for w in numbers}
     sums = {w: t["total"] for w in numbers if "total" in (t := total(cls, w, rows, "", "", write[w]))}
     added = ", ".join(f"{title(w)} {write[w](Decimal(v), rows[0]['raw'][f'{w}#unit'])}" for w, v in sums.items())
@@ -301,8 +355,8 @@ def row(world, cls, record, words, linked):
             shown[w] = f"{show(value[0])} to {show(value[1])}"
         else:
             shown[w] = write(value, unit)
-        if w in record["#differs"]:
-            either_way[w] = [{"value": str(v), "shown": write(v, unit), "from": place} for v, place in record["#differs"][w]]
+        if ways := world.differs(cls, record, w):
+            either_way[w] = [{"value": str(v), "shown": write(v, unit), "from": place} for v, place in ways]
             shown[w] = " or ".join(dict.fromkeys(e["shown"] for e in either_way[w]))
     return {
         "name": describe(world, cls, record),
@@ -323,44 +377,19 @@ def unit_of(world, cls, record, word):
     return world.value(cls, record, f"{base}.{part}") if part else None
 
 
-def writer(domain, cls, word):
-    """How a value of this word is written: ₹10.00 for money, 10 kg for a measured number."""
-    money = domain.type_of(cls, word) == "money"
-
-    def write(value, unit):
-        return show(value, unit) if money or unit is None else f"{show(value)} {unit}"
-
-    return write
-
-
 def total(cls, what, rows, state, asked, write):
-    """Adds up, but only when it can stand behind the sum."""
-    disputed = [r for r in rows if what in r["either"]]
-    unknown = [r for r in rows if r["raw"][what] is None]
-    sure = [r for r in rows if what not in r["either"] and r["raw"][what] is not None]
-    units = {r["raw"][f"{what}#unit"] for r in sure}
+    """Adds up numbers that are all known, in one unit."""
     add = lambda some: sum((r["raw"][what] for r in some), Decimal(0))  # noqa: E731
+    units = {r["raw"][f"{what}#unit"] for r in rows}
     about = f"{state}{plural(cls, 2)}{asked}"
     about = about[:1].upper() + about[1:]
     if len(units) > 1:
-        sums = [write(add([r for r in sure if r["raw"][f"{what}#unit"] == u]), u) for u in sorted(units, key=str)]
+        sums = [write(add([r for r in rows if r["raw"][f"{what}#unit"] == u]), u) for u in sorted(units, key=str)]
         return {"status": "units"} | said(f"{about}: {title(what)} {', '.join(sums)}. These cannot be added up.")
-    unit = next(iter(units), None)
-    if disputed or unknown:
-        lines = [
-            f"{r['name']}: " + " or ".join(f"{e['shown']} ({where(e['from'])})" for e in r["either"][what]) for r in disputed
-        ]
-        lines += [f"{r['name']}: no {title(what)} known" for r in unknown]
-        why = "the sources disagree on" if disputed else "there is no value for"
-        rest = f"The other {len(sure)} {'comes' if len(sure) == 1 else 'come'} to {write(add(sure), unit)}." if sure else ""
-        ways = [e["value"] for r in disputed for e in r["either"][what]]
-        out = {"status": "conflict" if disputed else "unknown", "without": str(add(sure)), "conflict": ways}
-        which = f"{len(lines)} of {len(rows)}" if len(rows) > 1 else "it"
-        return out | said(f"{about}: no total {title(what)}, because {why} {which}.", lines, rest)
-    some = [r for r in rows if r["raw"][what]]
-    all_alike = len(some) in (0, len(rows))
-    of, rest = (len(rows), "") if all_alike else (f"{len(some)} of {len(rows)}", ", the rest are zero")
-    sentence = f"{about}: {title(what)} {write(add(rows), unit)} in total, from {of} {plural(cls, len(rows))}{rest}."
+    count = [r for r in rows if r["raw"][what]]
+    all_alike = len(count) in (0, len(rows))
+    of, rest = (len(rows), "") if all_alike else (f"{len(count)} of {len(rows)}", ", the rest are zero")
+    sentence = f"{about}: {title(what)} {write(add(rows), next(iter(units)))} in total, from {of} {plural(cls, len(rows))}{rest}."
     return {"total": str(add(rows))} | said(sentence)
 
 
@@ -369,52 +398,6 @@ def both_note(records, cls):
     more = sum(len(r["#from"]) > len({p["source"] for p in r["#from"]}) for r in records)
     out = [f"{both} {plural(cls, both)} found in more than one source, counted once"] if both else []
     return out + ([f"{more} {plural(cls, more)} stored more than once in the same source, counted once"] if more else [])
-
-
-def loose_ends(rule):
-    """What the rule could not place. It may change the answer, so it is said."""
-    if not rule:
-        return []
-    kind = lambda n: plural(rule["left"], n)  # noqa: E731
-    out = [
-        f"{len(x)} {kind(len(x))} {say}: {'; '.join(x[:3])}"
-        for x, say in [(rule["several"], "could belong to several, so not counted"), (rule["none"], "found no match")]
-        if x
-    ]
-    return out
-
-
-def spoken(domain, request):
-    """The filters of a request, for a person: ("late ", " for Some Company, due date before 24 Dec 2026")."""
-    state, out = "", []
-    for word, test, value in request["filters"]:
-        name = title(word)
-        if word in domain.terms_of(request["about"]):
-            state += f"{'' if norm(value) == 'yes' else 'not '}{name} "
-        elif test == "within":
-            first, last = value
-            out.append(f"{name} up to {show(last)}" if first.year < 1900 else f"{name} {show(first)} to {show(last)}")
-        elif test == "is" and domain.type_of(request["about"], word) in ("string", "person_name", "enum"):
-            out.append(str(value))
-        else:
-            out.append(f"{name} {'' if test == 'is' else test + ' '}{show(value)}")
-    return state, f" for {', '.join(out)}" if out else ""
-
-
-def title(word):
-    """The last part of a word, to read: account.holder.full_name is "full name"."""
-    return word.rpartition(".")[2].replace("_", " ")
-
-
-def plural(cls, n):
-    name = "".join(f" {c.lower()}" if c.isupper() else c for c in cls).strip()
-    if n == 1:
-        return name
-    return name[:-1] + "ies" if name.endswith("y") and name[-2] not in "aeiou" else name + ("es" if name.endswith("s") else "s")
-
-
-def where(place):
-    return place.get("file") or f"{place['source']}, {place['table']} {place['row']}"
 
 
 # ---------- what was used ----------
@@ -451,28 +434,6 @@ def leans_on(domain, cls, asked, shown):
             for single in domain.spell(at, word):
                 out.setdefault(f"{at}.{single}", set()).add(why)
     return out
-
-
-def out_of_reach(packs, world, behind):
-    """What an answer cannot do without and cannot read now, in words. A wrong number would be worse than none.
-
-    A word a rule compares has to be readable in every source that has it: a payment that cannot be seen would leave
-    its bill open. What tells records apart as well, unless the whole source is down. For the rest one source is enough."""
-    now = {s.id: s.m for s in world.sources if s.id not in world.lost}
-    nowhere, not_everywhere, blind = {}, {}, set()
-    for word, why in sorted(behind.items()):
-        cls, _, single = word.partition(".")
-        had = [id for (kind, id), p in packs.items() if kind == "document_model" and gives(p["body"], cls, single)]
-        gone = [id for id in had if id not in now or not gives(now[id], cls, single)]
-        name = title(single.partition(".")[0])
-        if gone and why != {"shown"} and not any(gives(m, cls, single) for m in now.values()):
-            nowhere.setdefault(cls, {})[name] = True
-        elif gone and ("compared" in why or ("key" in why and any(id in now for id in gone))):
-            not_everywhere.setdefault(cls, {})[name] = True
-            blind |= set(gone)
-    missing = " and ".join(f"{plural(cls, 2)} ({', '.join(names)})" for cls, names in (nowhere or not_everywhere).items())
-    by = "no source" if nowhere else f"{', '.join(sorted(blind))} cannot"
-    return missing and f"It needs {missing}, and {by} {'can give that' if nowhere else 'give all of it'} at the moment."
 
 
 def places(domain, packs, cls, words):

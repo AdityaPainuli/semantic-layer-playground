@@ -1,36 +1,53 @@
-"""Asks every test question and compares the answer with the one worked out by hand in data/truth.json."""
+"""Asks every test question and compares the answer with the known one. Then all of them again with one source missing.
+
+The questions are in data/truth.json, and in data/questions.json the ones about not having enough data."""
 
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from decimal import Decimal
 
 from semlayer import config
 from semlayer.context.answer import answer, person
+from semlayer.packs import store
+from semlayer.values import norm
+
+TITLES = {
+    "known": "Wordings I improved the prompts with",
+    "unseen": "The same questions in other wordings",
+    "new": "Other questions",
+    "refusing": "Questions I built the refusal rule with",
+    "held out": "Questions another model wrote from the data alone, asked once",
+}
+ANSWERED = ("answered", "units")
 
 
 def right(q, out):
-    """Is this the known answer? Amounts are compared as numbers, lists by the place each row came from."""
+    """Is this the known answer? Amounts are compared as numbers, lists by the place each row came from.
+
+    Without enough data the only right answer is none at all: no number, not even a part of one."""
     rows, status = out["rows"], out["status"]
-    if q.get("cannot"):
-        return status == "cannot"
-    if q.get("none"):
-        return status == "none"
+    if "refuse" in q:
+        return status in ("not_enough", "cannot") and "total" not in out and not out.get("sums")
     if "which" in q:
         return status == "which" and all(name in out["text"] for name in q["which"])
-    if "conflict" in q:
+    if "conflict" in q:  # both values are shown, with their place, and no sum
         shown = out.get("conflict") or [e["value"] for r in rows for ways in r["either"].values() for e in ways]
-        same = {Decimal(v) for v in shown} == {Decimal(v) for v in q["conflict"]}
-        return (
-            same and "total" not in out and Decimal(out.get("without") or 0) == Decimal(q.get("without", out.get("without") or 0))
-        )
+        return status == "not_enough" and "total" not in out and {*map(Decimal, shown)} == {*map(Decimal, q["conflict"])}
+    if status not in ANSWERED:
+        return False
+    if q.get("zero"):
+        return not rows or Decimal(out.get("total", -1)) == 0
     if "rows" in q:
         files = [{p.get("file") for p in r["from"]} for r in rows]
         return len(rows) == len(q["rows"]) and all(any(name in f for f in files) for name in q["rows"])
+    if "bills" in q:
+        return {r["name"] for r in rows} == set(q["bills"])
     if "linked" in q:
         return len(rows) == 1 and any(q["linked"] in x["says"] for x in rows[0]["linked"])
     if "says" in q:
-        return len(rows) == 1 and all(s in out["text"] for s in q["says"])
+        return len(rows) == 1 and all(norm(s) in norm(out["text"]) for s in q["says"])  # a PDF may print a name in capitals
     numbers = [out.get("total"), *out.get("sums", {}).values()]
     if len(rows) == 1 and "total" not in out:
         numbers += rows[0]["raw"].values()
@@ -55,38 +72,69 @@ def run(questions):
 
 
 def wordings():
-    """Every question in three wordings, then other questions. Only the first two wordings were used to improve anything."""
+    """Every question in every wording, with its group. "main" ones are on the page."""
     truth = json.loads((config.ROOT / "data" / "truth.json").read_text())
+    more = json.loads((config.ROOT / "data" / "questions.json").read_text())
     known = [
         q | {"ask": ask, "group": "known", "main": ask == q["ask"]} for q in truth["questions"] for ask in [q["ask"], *q["also"]]
     ]
     unseen = [q | {"group": "unseen", "ask": q["unseen"]} for q in truth["questions"]]
-    return known + unseen + [q | {"group": "new"} for q in truth["new_questions"]]
+    new = [q | {"group": "new"} for q in truth["new_questions"]]
+    return known + unseen + new + [q | {"group": group} for group, some in more.items() for q in some]
+
+
+@contextmanager
+def without(gone):
+    """As if this source had never been connected."""
+    sources, installed = config.WORKSPACE["source"], store.installed
+    config.WORKSPACE["source"] = [s for s in sources if s["id"] != gone]
+    store.installed = lambda db: {key: pack for key, pack in installed(db).items() if key != ("document_model", gone)}
+    try:
+        yield
+    finally:
+        config.WORKSPACE["source"], store.installed = sources, installed
+
+
+def wrong_answers(results):
+    """What must never happen: an answer that is not the known one. No answer is always allowed."""
+    return [r for r in results if r["answer"]["status"] in (*ANSWERED, "error") and not r["right"]]
+
+
+def table(results):
+    lines = ["| | Question | What makes it hard | Answer |", "|---|---|---|---|"]
+    for r in results:
+        asked, text = r["ask"] + (f" (asked by {r['as']})" if r.get("as") else ""), r["answer"]["text"].replace("\n", "<br>")
+        about = r.get("about") or ("there is not enough data" if "refuse" in r else "there is enough data")
+        lines.append(
+            f"| {'right' if r['right'] else 'WRONG' if wrong_answers([r]) else 'refused'} | {asked} | {about} | {text} |"
+        )
+    return [*lines, ""]
 
 
 def main():
-    results = run(wordings())
-    titles = {
-        "known": "Wordings I improved the prompts with",
-        "unseen": "The same questions in wordings nobody had tried",
-        "new": "Questions nobody had tried",
-    }
-    lines = ["# Test questions", ""]
-    for group, title in titles.items():
+    questions = wordings()
+    results, lines = run(questions), ["# Test questions", ""]
+    for group, title in TITLES.items():
         some = [r for r in results if r["group"] == group]
-        good = f"{sum(r['right'] for r in some)} of {len(some)} right"
-        lines += [f"## {title}: {good}", "", "| | Question | What makes it hard | Answer |", "|---|---|---|---|"]
-        for r in some:
-            asked, text = r["ask"] + (f" (asked by {r['as']})" if r.get("as") else ""), r["answer"]["text"].replace("\n", "<br>")
-            lines.append(f"| {'right' if r['right'] else 'WRONG'} | {asked} | {r['about']} | {text} |")
-        lines.append("")
-    config.ROOT.joinpath("results").mkdir(exist_ok=True)
-    (config.ROOT / "results" / "answers.md").write_text("\n".join(lines))
-    for group, title in titles.items():
-        some = [r for r in results if r["group"] == group]
+        score = f"{sum(r['right'] for r in some)} of {len(some)} right, {len(wrong_answers(some))} wrong answers"
+        lines += [f"## {title}: {score}", "", *table(some)]
         print(f"\n{title}")
         for r in some:
-            print(f"{'right' if r['right'] else 'WRONG'}  {r['seconds']:5.1f}s  {r['ask']}")
             if not r["right"]:
-                print("         " + r["answer"]["text"].replace("\n", "\n         "))
-        print(f"{sum(r['right'] for r in some)} of {len(some)} right")
+                print(f"  {r['ask']}\n    " + r["answer"]["text"].replace("\n", "\n    "))
+        print(f"  {score}")
+    lines += ["## All of them again with one source missing", ""]
+    lines += ["| Missing | Right answer | No answer | Wrong answer |", "|---|---|---|---|"]
+    unnoticed = []
+    for gone in [s["id"] for s in config.WORKSPACE["source"]]:
+        with without(gone):
+            some = run(questions)
+        wrong = wrong_answers(some)
+        answers = sum(r["answer"]["status"] in ANSWERED for r in some)
+        lines.append(f"| {gone} | {answers - len(wrong)} | {len(some) - answers} | {len(wrong)} |")
+        print(
+            f"\nWithout {gone}: {answers - len(wrong)} right answers, {len(some) - answers} without an answer, {len(wrong)} wrong"
+        )
+        unnoticed += [f"### The wrong ones without {gone}", "", *table(wrong)]
+    config.ROOT.joinpath("results").mkdir(exist_ok=True)
+    (config.ROOT / "results" / "answers.md").write_text("\n".join([*lines, "", *unnoticed]))

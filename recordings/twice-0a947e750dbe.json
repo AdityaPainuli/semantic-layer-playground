@@ -1,0 +1,10 @@
+{
+ "job": "twice",
+ "think": false,
+ "seconds": 3.5,
+ "tokens": 17,
+ "prompt": "Someone asks: List the payments made in cash and their total.\n\nThey will get this: a list of the Payment records that pass every filter, each with its amount, paid_on, payment_method, member.full_name, vendor.vendor_name, and the sum of each number.\n  only where Payment.payment_method is cash\n\nFor each part of the question below: is it in what they get? A list and what it adds up to are both in it when it says so.",
+ "reply": {
+  "their total": "yes"
+ }
+}

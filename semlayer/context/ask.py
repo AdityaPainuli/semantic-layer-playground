@@ -2,11 +2,18 @@
 
 The model fills in a form with closed lists: which class, which words, and only tests that fit a word. It never sees
 a table, a column or a stored value, and it writes no SQL. Code checks the request before anything is read.
+
+Then the model gets a second look: does the request hold the whole question, and mean the same? A form has no place
+for "with the blue card" or "on average", and "the bill of October" is not a payment made in October. A first reply can get that
+quietly wrong and answer another question than the one that was asked. It gets one more try. After that nobody guesses.
 """
 
+import json
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 
+from semlayer.context import rules
+from semlayer.context.wording import names_of, spoken
 from semlayer.models.router import TEXT, ask, one_of, shape
 from semlayer.onboarding.suggest import class_text
 from semlayer.values import norm, parse_date
@@ -36,6 +43,33 @@ Question: {question}
 - measure: for a total, the word to add up. Otherwise none.
 - show: for a list, the words to show, the ones asked for first. Otherwise empty.
 - order_by, order, first: only when the question asks for the next, latest, largest or smallest. first is how many to give, 0 means all. The next one is still to come, so it also needs a filter: its date is after {yesterday}."""
+
+NO_WORD, SECOND, OTHER_SUM, COVERED = "no word fits it", "a second question", "another calculation", "covered after all"
+SAME, MISREAD = "yes", "no, of something else"
+WANTED, EXTRA = "asked for", "an extra"
+LOOK = """{prompt}
+
+You answered:
+{reply}
+
+This is what the person will get: {gets}
+Look at the question once more.
+- left_out: every part of the question that this does not answer, in a few words of the question, with the reason:
+    {no_word}: a detail the ontology has no word or no listed value for, so the request ignores it or takes something else for it.
+    {second}: something else that is asked as well, and that is not in what the person gets.
+    {other_sum}: the question wants an average, a difference, a percentage, a reason, a forecast, or one result per company or month. A list, a sum, a number of records, a yes or no, and the largest, smallest, next or latest are no other calculation.
+    {covered}: what the person gets does answer it, or it changes nothing, such as "we" or "at home" when everyone is meant.
+  Empty if the whole question is answered.{more}"""
+MEANT = """
+- meant: for each filter, does the question say this of the same thing? "{misread}" if it says it of another thing: the month an order was placed in is not the day it was shipped."""
+ASKED = """
+- shown: for each word that is shown, "{asked}" if the question wants to know this one, "{extra}" if it is only good to see next to it."""
+
+TWICE = """Someone asks: {question}
+
+They will get this: {gets}{filters}
+
+For each part of the question below: is it in what they get? A list and what it adds up to are both in it when it says so."""
 
 
 class Unclear(Exception):
@@ -77,7 +111,7 @@ def form(domain, cls):
 
 
 def request(question, domain, today, actor):
-    """Asks the model, checks the reply, and gives it one chance to put a mistake right."""
+    """Asks the model and checks the reply. If something is wrong with it, the model gets one more try."""
     nothing = shape({"about": one_of(NOTHING), "missing": TEXT})
     schema = shape({"why": TEXT, "request": {"anyOf": [*(form(domain, cls) for cls in domain.classes), nothing]}})
     member = f'{actor["name"]}. "I", "me" and "my" mean {actor["name"]}'
@@ -85,12 +119,96 @@ def request(question, domain, today, actor):
     days = {"today": f"{today:%A} {today}", "yesterday": today - timedelta(days=1)}
     prompt = PROMPT.format(classes=class_text(domain), who=who, question=question, **days)
     written = f" {norm(question)} {norm(actor['name'])} "
-    reply = ask("question", prompt, schema, "personal", think=False)
+    for last_chance in (False, True):
+        reply = ask("question", prompt, schema, "personal", think=False)
+        out, problem = understood(question, prompt, reply, domain, written)
+        if not problem or last_chance:
+            return out  # with a problem left it says so, and nobody guesses
+        prompt += f"\n\nYou answered:\n{reply}\nThat does not work: {problem}. {elsewhere(domain)} Give the full answer again."
+
+
+def understood(question, prompt, reply, domain, written):
+    """(the checked request, what is wrong with it). Another try may put it right."""
     try:
-        return check(reply, domain, written)
+        out = check(reply, domain, written)
     except Unclear as error:
-        again = f"{prompt}\n\nYou answered:\n{reply}\nThat does not work: {error}. Give the full answer again."
-        return check(ask("question", again, schema, "personal", think=False), domain, written)
+        lost = "I could not put this question in words that the data has"
+        return {"why": reply["why"], "about": None, "cannot": lost}, str(error)
+    if "cannot" in out:
+        return out, ""
+    out |= second_look(question, prompt, reply, out, domain)
+    says = {NO_WORD: "it leaves out '{}'", MISREAD: "the question does not say '{}', or says it of something else"}
+    return out, ", and ".join(says[why].format(part) for part, why in out["left_out"] if why in says)
+
+
+def elsewhere(domain):
+    """Where a detail may have a word after all. No link ties two classes that only a rule brings together, so say it here."""
+    out = ["If the class has no word for a detail, ask about a class that has one."]
+    for name, metric in domain.metrics.items():
+        relation = domain.relations[rules.relation_of(metric["value"])]
+        start, end = relation["from"], relation["to"]
+        out.append(
+            f"What is asked about the {start} of one {end} is answered by a list about {end} with {end}.{name} in show: "
+            f"next to each {end} it gives every {start} that belongs to it, with its {', '.join(names_of(domain, start))}."
+        )
+    return " ".join([*out, f'If no class has a word for it, pick "{NOTHING}".'])
+
+
+def second_look(question, prompt, reply, r, domain):
+    """Does the request hold the whole question, and mean the same? {"left_out": [(part, reason)], "asked": words}."""
+    more, will_get = "", gets(domain, r)
+    part = shape({"part": TEXT, "reason": one_of(NO_WORD, SECOND, OTHER_SUM, COVERED)})
+    form = {"left_out": {"type": "array", "items": part, "maxItems": 5}}
+    said = {f"{n}. {in_ontology(r['about'], f)}": f for n, f in enumerate(r["filters"], 1)}
+    if said:
+        form |= {"meant": shape({s: one_of(SAME, MISREAD) for s in said})}
+        more += MEANT.format(misread=MISREAD)
+    if len(r["show"]) > 1:
+        form |= {"shown": shape({w: one_of(WANTED, EXTRA) for w in r["show"]})}
+        more += ASKED.format(asked=WANTED, extra=EXTRA)
+    names = {"no_word": NO_WORD, "second": SECOND, "other_sum": OTHER_SUM, "covered": COVERED}
+    look = LOOK.format(prompt=prompt, reply=json.dumps(reply, ensure_ascii=False), gets=will_get, more=more, **names)
+    found = ask("look", look, shape(form), "personal", think=False)
+
+    in_filter = {norm(str(f[2])) for s, f in said.items() if found["meant"][s] == SAME}
+    left_out = [(p["part"].strip(), p["reason"]) for p in found["left_out"]]
+    left_out = [(part, why) for part, why in left_out if why != COVERED and norm(part) not in in_filter]
+    left_out = really_second(question, will_get, said, left_out)
+    for s, f in said.items():
+        if found["meant"][s] == MISREAD:
+            left_out.append(("".join(spoken(domain, r | {"filters": [f]})).removeprefix(" for "), MISREAD))
+    asked = [w for w, kind in found["shown"].items() if kind == WANTED] if "shown" in found else r["show"]
+    return {"left_out": left_out, "asked": asked}
+
+
+def really_second(question, will_get, said, left_out):
+    """Drops a second question that the answer covers: "which payments, and what do they add up to" is one list and its sum."""
+    parts = list(dict.fromkeys(part for part, why in left_out if why == SECOND))
+    if not parts:
+        return left_out
+    filters = "".join(f"\n  only where {s.split('. ', 1)[1]}" for s in said)
+    prompt = TWICE.format(question=question, gets=will_get, filters=filters)
+    given = ask("twice", prompt, shape({part: one_of("yes", "no") for part in parts}), "personal", think=False)
+    return [(part, why) for part, why in left_out if why != SECOND or given[part] == "no"]
+
+
+def in_ontology(cls, f):
+    """One filter, for the model: Order.placed_on within 2026-01-01 to 2026-01-31."""
+    word, test, value = f
+    return f"{cls}.{word} {test} {' to '.join(map(str, value)) if isinstance(value, list) else value}"
+
+
+def gets(domain, r):
+    """What the answer to a request will show, in words. Written by code, so the second look does not have to guess."""
+    cls, some = r["about"], f"the {r['about']} records that pass every filter"
+    numbers = f"a list of {some}, each with its {', '.join(r['show']) or r['measure'] or 'name'}"
+    out = f"{numbers}, and {'how many there are' if r['give'] == 'count' else 'the sum of each number'}."
+    if r["order_by"] and r["first"]:
+        out = f"of {some}, the {r['first']} with the {r['order'].split()[0]} {r['order_by']}, with its {', '.join(r['show']) or r['measure']}."
+    for name in {r["measure"], *r["show"]} & set(domain.metrics):
+        start = domain.relations[rules.relation_of(domain.metrics[name]["value"])]["from"]
+        out += f" Next to each {cls} every {start} that belongs to it, with its {', '.join(names_of(domain, start))}. So that shows who, when and how much."
+    return out
 
 
 def check(reply, domain, written):
@@ -98,7 +216,9 @@ def check(reply, domain, written):
     r = reply["request"]
     cls = r["about"]
     if cls == NOTHING:
-        return {"why": reply["why"], "about": None, "cannot": r["missing"].strip() or "The ontology has no words for this"}
+        says = r["missing"].strip()
+        lacks = f"The model found no words for this in the ontology{f'. It says: {says}' if says else ''}"
+        return {"why": reply["why"], "about": None, "cannot": lacks}
     if cls not in domain.classes:
         raise Unclear(f"there is no class {cls}")
     out = {"why": reply["why"], "about": cls, "give": r["give"], "filters": []}
@@ -112,7 +232,7 @@ def check(reply, domain, written):
     out["filters"] = [(bare(f["word"]), *value(domain, cls, f, written)) for f in r["filters"]]
     return out | {
         "measure": bare(r["measure"]) if r["give"] == "total" else None,
-        "show": [bare(w) for w in r["show"]] if r["give"] == "list" else [],
+        "show": list(dict.fromkeys(bare(w) for w in r["show"])) if r["give"] == "list" else [],
         "order_by": bare(r["order_by"]) if ordered else None,
         "order": r["order"] if ordered else None,
         "first": r["first"] if ordered else 0,
@@ -159,9 +279,7 @@ def value(domain, cls, f, written):
     if not said or (allowed and norm(said) not in map(norm, allowed)):
         raise Unclear(f"{word} cannot be '{said}'" + (f", it is one of {', '.join(allowed)}" if allowed else ""))
     if kind in NAMES and f" {norm(said)} " not in written:
-        raise Unclear(
-            f"the question does not write '{said}', so it is no {word}. If {cls} has no word for a detail, ask about a class that has one"
-        )
+        raise Unclear(f"the question does not write '{said}', so it is no {word}")
     return test, said
 
 

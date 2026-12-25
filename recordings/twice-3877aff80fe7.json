@@ -1,0 +1,10 @@
+{
+ "job": "twice",
+ "think": false,
+ "seconds": 4.5,
+ "tokens": 18,
+ "prompt": "Someone asks: How much do we owe Tulsi Gas, and when does their contract end?\n\nThey will get this: a list of the Invoice records that pass every filter, each with its open_amount, and the sum of each number. Next to each Invoice every Payment that belongs to it, with its amount, paid_on, payment_method, member.full_name, vendor.vendor_name. So that shows who, when and how much.\n  only where Invoice.connection.vendor.vendor_name is Tulsi Gas\n\nFor each part of the question below: is it in what they get? A list and what it adds up to are both in it when it says so.",
+ "reply": {
+  "when does their contract end": "no"
+ }
+}

@@ -2,34 +2,11 @@
 
 import shutil
 
-import pytest
-
-from semlayer import config
 from semlayer.context.answer import answer
-from semlayer.knowledge.store import system
-from semlayer.onboarding import flow
-from semlayer.packs import store
+from tests.conftest import look
 from tests.test_documents import data
 
 ASK = "How many Skylark Mobile bills do we have?"
-
-
-@pytest.fixture
-def folder(signed, tmp_path, monkeypatch):
-    """The PDF folder as a copy that a test can change. Afterwards everything is read from the real one again."""
-    source = config.source("paper-bills")
-    real = source["folder"]
-    shutil.copytree(config.ROOT / real, tmp_path / "bills")
-    monkeypatch.setitem(source, "folder", str(tmp_path / "bills"))
-    assert look()["paper-bills"] == []
-    yield tmp_path / "bills"
-    source["folder"] = real
-    look()
-
-
-def look():
-    with system() as db:
-        return flow.changes(db, store.installed(db))
 
 
 def count():
@@ -66,10 +43,13 @@ def test_a_new_bill_in_a_known_layout_needs_no_onboarding(folder):
     assert count()[0] == 8
 
 
-def test_a_bill_that_is_gone_is_not_counted(folder):
+def test_a_bill_that_is_gone_is_missed(folder):
+    """Its values are not used any more, but the payment for it is still there."""
     (folder / "skylark-2277-2026-10.pdf").unlink()
     assert look()["paper-bills"] == ["skylark-2277-2026-10.pdf: gone, its values are not used any more"]
-    assert count()[0] == 6
+    out = answer(ASK)
+    assert out["status"] == "not_enough" and "total" not in out
+    assert "1 payment fits no" in out["text"] and "₹399.00, 21 Oct 2026" in out["text"]
 
 
 def test_a_page_nobody_has_seen_before_is_held_and_the_answer_says_so(folder):
@@ -78,9 +58,9 @@ def test_a_page_nobody_has_seen_before_is_held_and_the_answer_says_so(folder):
         page.text_at(18, 24 + 9 * n, line)
     page.output(str(folder / "meter card.pdf"))
     assert look()["paper-bills"] == ["meter card.pdf: held: unknown layout, no mapping fits this page"]
-    total, out = count()
-    assert total == 7 and out["status"] == "partial"
-    assert any("meter card.pdf is held and not counted" in g for g in out["gaps"])
+    total, out = count()  # it names another company, so this answer does not need it
+    assert total == 7 and any("meter card.pdf is held" in n and "It names Sahya Water" in n for n in out["notes"])
+    assert answer("How many bills are unpaid right now?")["status"] == "not_enough"
 
 
 def test_a_new_column_is_reported_and_not_used(signed, owner):

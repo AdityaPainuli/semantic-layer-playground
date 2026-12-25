@@ -1,0 +1,10 @@
+{
+ "job": "twice",
+ "think": false,
+ "seconds": 1.6,
+ "tokens": 15,
+ "prompt": "Someone asks: Which payments were made by card in November 2026, and what do they add up to?\n\nThey will get this: a list of the Payment records that pass every filter, each with its amount, and the sum of each number.\n  only where Payment.payment_method is card\n  only where Payment.paid_on within 2026-11-01 to 2026-11-30\n\nFor each part of the question below: is it in what they get? A list and what it adds up to are both in it when it says so.",
+ "reply": {
+  "which payments were made": "yes"
+ }
+}

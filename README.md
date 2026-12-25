@@ -14,7 +14,7 @@ This repo is a small test of that. 25 made-up household bills, two connectors, o
 
 ![The answer page](results/ask.jpg)
 
-This is the bill with the swapped digits. The database says ₹1,179.00, the PDF says ₹1,197.00. So it shows both and adds up neither.
+This is the bill with the swapped digits. The database says ₹1,179.00, the PDF says ₹1,197.00. So there is no answer, only both values and where each one comes from.
 
 ## The idea
 
@@ -67,10 +67,32 @@ If two bills fit equally well, the payment is not counted and the answer says so
 ## What a question goes through
 
 1. The model fills in a form made of ontology words. Closed lists, no SQL, no table names.
-2. Code checks what this person may see.
-3. Code finds each word in each mapping and writes the queries.
-4. The same bill from two sources becomes one record. If they disagree, both values stay.
-5. Code applies the ontology's rules and writes the answer, with the row or the spot on the page behind every value.
+2. The model gets its own form back and looks at the question again. Did it leave something out, or read it as something else? If so, it gets one more try.
+3. Code checks what this person may see.
+4. Code finds each word in each mapping and writes the queries.
+5. The same bill from two sources becomes one record. If they disagree, both values stay.
+6. Code applies the ontology's rules and checks that the data is enough. Only then it writes the answer, with the row or the spot on the page behind every value.
+
+## When it does not answer
+
+My first version answered with whatever it had. I took the PDFs away and asked my 68 questions again. 25 came back with a wrong answer, and nothing said so. Even with both sources there, "How much GST was on the October 2026 electricity bills?" got ₹2,707.00. That is the full amount of both bills. The ontology has no word for GST, so the model just dropped it.
+
+Now there is one rule. If anything the answer needs is missing or unsure, it says "There is not enough data to answer that." and why. No number, not even a part of one.
+
+| No answer when | What it says, for example |
+|---|---|
+| nothing here is about it | Nothing here is about "meter reading". |
+| no source knows the name | No source has a vendor like "Zephyr Telecom". |
+| a value is not known | The mobile number is not known for Leela Rao. |
+| the sources disagree | ₹1,179.00 (client-db, inv_mst 2011) or ₹1,197.00 (nimbus-4417-2026-12.pdf) |
+| the time is not covered | The payments in client-db only start on 11 Aug 2026. |
+| a bill is missing in between, or should be here by now | There is no invoice after 30 Nov 2026 here for Kaveri Volt, no. ..9118. |
+| it is unclear if a record belongs in | Only a part of the billing period is in the time asked for |
+| a source is down or not signed yet | paper-bills is not connected yet, so nobody knows what it holds. |
+| a PDF is new, held or gone, and may matter | One file could not be used, and it may belong in this answer. |
+| a payment is here and its bill is not | It fits no invoice here, so an invoice may be missing |
+
+The model does the first one. Everything else is code, and none of it knows about bills. It only uses what the ontology says: what identifies a record, what is a period, which rule ties two things together.
 
 ## What came out
 
@@ -80,15 +102,26 @@ If two bills fit equally well, the payment is not counted and the answer says so
 | Suggestions for the PDFs | 42 of 43 right. It left out "Units consumed", the reviewer made it a word |
 | Values on 4 pages the mapping had never seen | 39 of 39 right |
 | Payments that found their bill | 11 of 22 with the database alone, 19 of 22 once the PDFs were in. The other 3 went to a shop that sends no bills |
-| 18 questions in 2 wordings each | 36 of 36 right |
-| The same 18 in a new wording, asked once | 18 of 18 right |
-| 14 other questions, asked once | 11 of 14 right |
+| 18 questions in 3 wordings each | 54 of 54 right |
+| 14 other questions | 13 of 14 right |
+| 132 questions I built the rule above with, 67 of them without a good answer | 132 of 132 right |
+| 40 questions another model wrote, 20 of them without a good answer, asked once | 39 of 40 right, no wrong answer |
 
-The last line is the honest one. I improved the prompts on this data and on the first 36, so those had to work. None of the 3 misses gave a wrong amount. Two found nothing, because the model wrote the month into the invoice number. I added one check for that (a name has to be written in the question, or the model tries again) and both work now. The third finds the right number, 32.1 SCM of gas, but gives no total because the electricity bills print no gas.
+The last line is the honest one. I tuned on all the others, so those had to work. The 40 come from another model that saw only the data, not the code. I did the same with the first version, and with one source taken away:
 
-The 3 bills that are in both places count once. All questions and answers are in [results/answers.md](results/answers.md).
+| Wrong answers to those 40 | First version | Now |
+|---|---|---|
+| Both sources there | 6 | 0 |
+| Without the PDFs | 8 | 1 |
+| Without the database | 7 | 1 |
 
-A question takes about 6 seconds with a Qwen4 35B, nearly all of it the model.
+The price is small. It refuses 1 of the 20 that have an answer ("whose is the Skylark number ending 2277?"). The first version refused 1 too, another one.
+
+The 1s are the limit of this. With a source gone as if it had never existed, nothing shows that a bill had another amount there ("how much is the broadband bill for this month?"), or that there was a larger one ("what was the highest Skylark bill?"). If the source is listed but not signed yet, or the database is down, it does know. Then none of the 240 questions gets an answer.
+
+The 3 bills that are in both places count once. All 240 questions and answers are in [results/answers.md](results/answers.md).
+
+A question takes 8 to 10 seconds with a Qwen4 35B, nearly all of it the model. It was 6 before the second look.
 
 ## What I learned
 
@@ -96,6 +129,9 @@ A question takes about 6 seconds with a Qwen4 35B, nearly all of it the model.
 - **A closed list needs the right choice in it.** There was a word for "overdue" and none for "unpaid". So "what do I still have to pay" came back as overdue bills only.
 - **The second source corrects the first.** In the database a bill is known by its number. 4 of the 14 PDFs print no number. Now it is the account plus the billing period.
 - **Not readable is not zero.** With the database down every bill looked unpaid, because no payment could be found. Now there is no number at all, only the reason.
+- **A model does not say what it left out.** A form has no place for "with the blue card" or "on average", so it dropped the words and answered another question. It does find them when it gets its own form back.
+- **Say what you did not check.** "No overdue bills" is only true if every bill was looked at. Now it says how many were.
+- **One line in a prompt moves answers it has nothing to do with.** I reworded one sentence to fix one question, and five others broke. So that prompt is frozen now, and the odd case gets a small question of its own.
 - **New questions, not new wordings.** 54 of 54 looked finished. 14 questions I had never tried found a hole right away.
 
 ## What is not here
@@ -104,7 +140,8 @@ A question takes about 6 seconds with a Qwen4 35B, nearly all of it the model.
 - I only tried bills. A test checks that the code mentions none of them. That is not the same as trying another topic.
 - The database goes in first, then the PDFs.
 - PDFs need a text layer. Scans are held, not read.
-- It lists, counts and adds up. No "per company" or "per month" yet.
+- If a source was never connected and nothing in the others points to it, nobody can tell. Then it says which dates the answer covers.
+- It lists, counts, adds up and finds the largest or the latest. No averages, no "per company" or "per month" yet. It says so.
 - It can go from a bill to its payments, not from a payment to its bill.
 
 ## Run it
@@ -117,9 +154,9 @@ uv run semlayer run
 uv run semlayer web
 ```
 
-`run` onboards both sources and asks all questions. `web` opens http://127.0.0.1:8060, where you can click "Start over" and do the review yourself.
+`run` onboards both sources, asks all 240 questions, and asks them again with one source missing. That takes half a minute. `web` opens http://127.0.0.1:8060, where you can click "Start over" and do the review yourself.
 
-The recording only knows the questions listed on the page and the answers the simulated reviewer gave. For your own, copy `.env.example` to `.env` and point it at a model. Then:
+The recording only knows the questions in `data/` and the answers the simulated reviewer gave. For your own, copy `.env.example` to `.env` and point it at a model. Then:
 
 ```bash
 uv run semlayer ask "How much is still due to Skylark Mobile?"
@@ -136,6 +173,7 @@ Tests: `uv run pytest`. They replay too, on databases of their own.
 | `semlayer/onboarding` | the stops above, and the simulated admin |
 | `semlayer/packs` | the ontology, the mappings, signing |
 | `semlayer/readers` | reads a PDF page with its mapping, no model |
-| `semlayer/context` | from a question to an answer |
+| `semlayer/context` | from a question to an answer, or to the reason why there is none (`completeness.py`) |
 | `semlayer/governance` | who may read what |
 | `data/make_data.py` | makes the bills, the client's database and the answer key |
+| `data/questions.json` | the questions about not having enough data |

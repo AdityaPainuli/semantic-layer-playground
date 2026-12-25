@@ -1,5 +1,6 @@
 """Rules of the ontology that no column holds: which record settles which, and what is left after that."""
 
+from datetime import timedelta
 from decimal import Decimal
 
 
@@ -69,6 +70,37 @@ def settle(world, relation, lefts, rights):
     return done, list(unclear.values())
 
 
+def place(world, relation, filters, left_words=(), right_words=()):
+    """Reads both sides of a rule and settles it: (left records, right records, where each belongs, ties).
+
+    Other records of the same kind compete for the same payment, so only filters both sides share are applied here.
+    Records nobody can judge by them stay in, a match may still be found."""
+    start, end = relation["from"], relation["to"]
+    mine, theirs = needed(relation)
+    tied = carry(relation, filters)
+    rights = world.split(end, [*right_words, *theirs], [f for f, _ in tied])
+    lefts = world.split(start, [*left_words, *mine], [f for _, f in tied])
+    lefts, rights = ([*sure, *(r for r, _ in maybe)] for sure, maybe in (lefts, rights))
+    return lefts, rights, *settle(world, relation, lefts, rights)
+
+
+def close(world, relation, left, rights):
+    """Could a record that found no place belong next to these? Same company, and a day close to one of theirs.
+
+    Not if one of them lacks a value the rule compares: then that one may be its place."""
+    end, same = relation["to"], [r for r in rights if related(world, relation, left, r)]
+    compared = [w for w in needed(relation)[1] if not world.domain.may_be_empty(end, w)]
+    if any(world.compared_value(end, r, w) is None for r in same for w in compared):
+        return False
+    days = next((c for step in relation["match_steps"] for c in step["match"] if "within_days" in c), None)
+    day = days and world.value(relation["from"], left, days["from"])
+    theirs = [d for r in same if days and (d := world.value(end, r, days["to"]))]
+    if not day or not theirs:
+        return bool(same)
+    span = timedelta(days=days["within_days"])
+    return min(theirs) - span <= day <= max(theirs) + span
+
+
 def related(world, relation, left, right):
     """Do two records share the facts that every step of the rule asks for, such as the same company?"""
     first, *others = relation["match_steps"]
@@ -85,6 +117,13 @@ def relation_of(metric):
     if "via" in metric:
         return metric["via"]
     return next((r for v in metric.get("args", []) if (r := relation_of(v))), None)
+
+
+def added_by(metric):
+    """The word of the linked records that a metric adds up."""
+    if "via" in metric:
+        return metric["args"][0]["path"]
+    return next((w for v in metric.get("args", []) if (w := added_by(v))), None)
 
 
 def words_of(metric):

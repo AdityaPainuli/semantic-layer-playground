@@ -1,0 +1,10 @@
+{
+ "job": "twice",
+ "think": false,
+ "seconds": 1.6,
+ "tokens": 15,
+ "prompt": "Someone asks: What percentage of our bills did we pay late?\n\nThey will get this: a list of the Invoice records that pass every filter, each with its name, and how many there are.\n  only where Invoice.overdue is yes\n\nFor each part of the question below: is it in what they get? A list and what it adds up to are both in it when it says so.",
+ "reply": {
+  "of our bills": "yes"
+ }
+}

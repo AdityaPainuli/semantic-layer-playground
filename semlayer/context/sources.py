@@ -1,5 +1,6 @@
 """Turns signed mappings into sources a question can read. Stops reading a word when its column is gone."""
 
+from semlayer import config
 from semlayer.connectors import connect
 from semlayer.context.facts import Source
 from semlayer.knowledge.records import view_mapping
@@ -28,8 +29,9 @@ def live(connector, pack):
         columns = {t: set(c) for t, c in connector.snapshot().items()}
     except Exception:  # it is down. The query will fail too, and the answer will say so
         columns = None
+    whole = pack["body"]
     pack, gone = pause(pack, columns) if columns is not None else (pack, [])
-    return Source(connector.id, pack["body"], connector.run, database_place(connector.id), pack["body"]["trust"]), gone
+    return Source(connector.id, pack["body"], connector.run, database_place(connector.id), whole["trust"], whole), gone
 
 
 def stored(id, pack, domain):
@@ -44,7 +46,8 @@ def stored(id, pack, domain):
 
 def open_sources(domain, packs):
     """Every source with a signed mapping: (sources, gaps to tell the person about)."""
-    out, gaps = [], []
+    signed = {id for kind, id in packs if kind == "document_model"}
+    out, gaps = [], [{"source": s["id"], "unsigned": True} for s in config.WORKSPACE["source"] if s["id"] not in signed]
     for (kind, id), pack in packs.items():
         if kind != "document_model":
             continue
@@ -62,13 +65,20 @@ def open_sources(domain, packs):
             out.append(source)
         else:
             out.append(stored(id, pack, domain))
-            with system() as db:
-                for r in db.execute("select name, reasons from files where source = %s and status = 'held' order by name", [id]):
-                    gaps.append(
-                        {
-                            "source": id,
-                            "held": r["name"],
-                            "why": f"{r['name']} is held and not counted: {'; '.join(r['reasons'])}",
-                        }
-                    )
+            gaps += waiting(connector)
     return out, gaps
+
+
+def waiting(connector):
+    """Files that are not in the answers: held because nobody could read them, or changed since the folder was last read."""
+    with system() as db:
+        known = db.execute(
+            "select f.*, coalesce(p.text, '') as text from files f left join passages p on p.file = f.sha256 and p.page = 1 "
+            "where source = %s and status <> 'gone' order by name",
+            [connector.id],
+        ).fetchall()
+    here, read = connector.snapshot(), {r["sha256"] for r in known}
+    held = [(r["name"], f"is held, {'; '.join(r['reasons'])}", r["text"]) for r in known if r["status"] == "held"]
+    new = [(name, "is new or changed, and has not been read yet", "") for name, sha in here.items() if sha not in read]
+    gone = [(r["name"], "is no longer in the folder", r["text"]) for r in known if r["sha256"] not in here.values()]
+    return [{"source": connector.id, "file": name, "why": f"{name} {why}", "text": text} for name, why, text in held + new + gone]

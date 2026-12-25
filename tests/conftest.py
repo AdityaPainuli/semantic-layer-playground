@@ -1,6 +1,7 @@
 """Tests replay the recorded model replies, on databases of their own. They never touch the ones the page uses."""
 
 import os
+import shutil
 
 import psycopg
 import pytest
@@ -56,6 +57,31 @@ def named(packs):
 
     known = Admin(packs).words()
     return lambda meaning: next(k for k, v in known.items() if v == meaning)
+
+
+def look():
+    """What the page does with "Look for changes": reads what is new in every source."""
+    from semlayer.knowledge.store import system
+    from semlayer.onboarding import flow
+    from semlayer.packs import store
+
+    with system() as db:
+        return flow.changes(db, store.installed(db))
+
+
+@pytest.fixture
+def folder(signed, tmp_path, monkeypatch):
+    """The PDF folder as a copy that a test can change. Afterwards everything is read from the real one again."""
+    from semlayer import config
+
+    source = config.source("paper-bills")
+    real = source["folder"]
+    shutil.copytree(config.ROOT / real, tmp_path / "bills")
+    monkeypatch.setitem(source, "folder", str(tmp_path / "bills"))
+    assert look()["paper-bills"] == []
+    yield tmp_path / "bills"
+    source["folder"] = real
+    look()
 
 
 @pytest.fixture

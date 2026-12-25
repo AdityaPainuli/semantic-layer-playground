@@ -3,6 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from semlayer.context.ask import MISREAD
 from semlayer.web.app import app
 
 
@@ -12,7 +13,8 @@ def web(signed):
 
 
 def test_the_page_opens(web):
-    assert "Semantic layer playground" in web.get("/").text
+    page = web.get("/").text
+    assert "Semantic layer playground" in page and f'"{MISREAD}"' in page  # it words this reason in its own way
 
 
 def test_both_sources_are_signed_and_every_file_is_read(web):
@@ -31,7 +33,7 @@ def test_the_ontology_shows_where_each_word_lives_in_each_source(web):
 
 def test_a_question_comes_back_with_every_step(web):
     out = web.post("/api/ask", json={"question": "How much is still due to Nimbus Fibernet?"}).json()
-    assert out["status"] == "conflict" and out["sql"] and out["places"] and out["rule"]
+    assert out["status"] == "not_enough" and out["conflict"] and out["sql"] and out["places"] and out["rule"]
     assert any(p.get("quotes") for r in out["rows"] for p in r["from"])
 
 

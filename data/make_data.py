@@ -495,7 +495,6 @@ def questions():
             "also": ["If we paid off every open bill today, how much would that be?"],
             "unseen": "Total outstanding across every vendor?",
             "conflict": ["1179.00", "1197.00"],
-            "without": "4597.50",
             "about": "one bill is in dispute",
         },
         {
@@ -530,14 +529,14 @@ def questions():
             "ask": "How much is still due to Zephyr Telecom?",
             "also": ["What do we owe Zephyr Telecom?"],
             "unseen": "Any balance left with Zephyr Telecom?",
-            "none": True,
-            "about": "no such company, which is not the same as zero",
+            "refuse": "no source knows this company, which is not the same as zero",
+            "about": "no such company",
         },
         {
             "ask": "What is our credit score?",
             "also": ["When does Vikram Rao's passport expire?"],
             "unseen": "What is the Wi-Fi password at home?",
-            "cannot": True,
+            "refuse": "nobody stores that",
             "about": "not in the ontology",
         },
         {
@@ -553,8 +552,8 @@ def questions():
             "also": ["What does Anita Rao owe?"],
             "unseen": "How much does Anita Rao still owe?",
             "as": "Leela Rao",
-            "none": True,
-            "about": "a member asks about someone else, and learns nothing",
+            "refuse": "a member learns nothing about someone else",
+            "about": "a member asks about someone else",
         },
         {
             "ask": "How much has Rao paid to Kaveri Volt?",

@@ -10,7 +10,6 @@ from fastapi.responses import FileResponse, JSONResponse
 from semlayer import config
 from semlayer.connectors import connect
 from semlayer.context.answer import answer, found_at, person
-from semlayer.context.ask import Unclear
 from semlayer.context.rules import words_of
 from semlayer.evaluate import wordings
 from semlayer.knowledge import store as knowledge
@@ -29,7 +28,6 @@ app = FastAPI(title="semantic-layer-playground")
 @app.exception_handler(NoModel)
 @app.exception_handler(NotAllowed)
 @app.exception_handler(Problem)
-@app.exception_handler(Unclear)
 @app.exception_handler(store.Refused)
 def explain(request: Request, error: Exception):
     return JSONResponse({"error": str(error)[:1].upper() + str(error)[1:]}, 409)

@@ -57,6 +57,12 @@ class Domain:
             out |= {f"{ref}.{w}": kind for w, kind in self.words(to, depth - 1).items() if w not in self.metrics}
         return out
 
+    def may_be_empty(self, cls, word):
+        """Is empty a normal value? A name or number that not every record has. Any other empty value is one nobody knows."""
+        end, field = self.end_of(cls, word)
+        about = self.field(end, field)
+        return about.get("type") in ("string", "masked_ref") and not about.get("required")
+
     def terms_of(self, cls):
         """Everyday words for records in a certain state, such as late: {term: what it means}."""
         return {term: t for (of, term), t in self.terms.items() if of == cls}

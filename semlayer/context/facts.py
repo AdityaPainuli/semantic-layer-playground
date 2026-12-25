@@ -2,6 +2,9 @@
 
 The mapping gives the names, this file writes the SQL. It runs live on the client's database, and on our own
 Postgres for values that were read from documents. The same thing found in two sources becomes one record.
+
+A filter has three outcomes: it passes, it does not, or nobody can tell because the value is missing, the sources
+disagree on it, or a period lies only partly in the time asked for. Those records are kept apart and never dropped in silence.
 """
 
 import time
@@ -16,18 +19,29 @@ def q(name):
     return '"' + str(name).replace('"', '""') + '"'
 
 
-class Source:
-    """One source at question time: its signed mapping, and a way to run a read-only query on it."""
+class Ids(set):
+    """The records a filter on a linked thing leads to, and in "maybe" those it may lead to."""
 
-    def __init__(self, id, m, run, place, trust):
-        self.id, self.m, self.run, self.place, self.trust = id, m, run, place, trust
+    def __init__(self, sure=(), maybe=()):
+        super().__init__(sure)
+        self.maybe = set(maybe) - self
+
+
+class Source:
+    """One source at question time: its signed mapping, and a way to run a read-only query on it.
+
+    m is the mapping without the words that are paused, "whole" is all of it."""
+
+    def __init__(self, id, m, run, place, trust, whole=None):
+        self.id, self.m, self.run, self.place, self.trust, self.whole = id, m, run, place, trust, whole or m
 
 
 # ---------- one query ----------
 
 
-def build_sql(domain, m, alias, words, filters):
-    """Every name comes from the mapping, every value is a parameter."""
+def build_sql(domain, m, alias, words, filters, must=()):
+    """Every name comes from the mapping, every value is a parameter. A row without a value for a filter is kept: code
+    decides what that means. What a person may see is in "must", and there a row without a value is left out."""
     names, joins, select, tests, params = {(): alias}, [], [], [], []
 
     def follow(path):
@@ -47,8 +61,9 @@ def build_sql(domain, m, alias, words, filters):
     for word in words:
         place, private = column(word)[0], domain.type_of(m["records"][alias]["class"], word) == "masked_ref"
         select.append(f"{last4_sql(place) if private else place} as {q(word)}")  # the full number stays where it is
-    for word, op, value in filters:
+    for word, op, value, strict in [*((*f, False) for f in filters), *((*f, True) for f in must)]:
         place, record = column(word)
+        before = len(tests)
         codes = m["tables"][record].get("codes", {}).get(word.rpartition(".")[2])
         kind = domain.type_of(m["records"][alias]["class"], word)
         if op in SYMBOL:
@@ -63,14 +78,20 @@ def build_sql(domain, m, alias, words, filters):
                 params.append(f"%{part}%")
         else:  # one of
             if codes:
-                value = [code for code, meaning in codes.items() if norm(meaning) in value]
+                known, value = list(codes), [code for code, meaning in codes.items() if norm(meaning) in value]
                 tests.append(f"{place}::text = any(%s)")
+                if not strict:  # a code nobody has explained yet may mean anything
+                    tests[-1] += f" or {place}::text <> all(%s)"
+                    params.append(value)
+                    value = known
             elif kind in ("date", "money", "decimal", "int", "bool"):
                 tests.append(f"{place} = any(%s)")
             else:
                 form = {"masked_ref": last4_sql, "person_name": name_sql}.get(kind, norm_sql)
                 tests.append(f"{form(place)} = any(%s)")
             params.append(value)
+        if not strict and not domain.may_be_empty(m["records"][alias]["class"], word):
+            tests[before:] = [f"({' and '.join(tests[before:])} or {place} is null)"]
     table = m["tables"][alias]
     for name, allowed in table.get("where", {}).items():
         tests.append(f"{q(alias)}.{q(name)} = any(%s)")
@@ -97,7 +118,7 @@ class World:
 
     # ---------- reading ----------
 
-    def read(self, cls, words, filters):
+    def read(self, cls, words, filters, must=()):
         """Raw records of one class from every source. A filter a source cannot apply is applied later, in code."""
         out = []
         for source in self.sources:
@@ -105,27 +126,37 @@ class World:
                 continue
             for alias, record in source.m["records"].items():
                 if record["class"] == cls and "row_key" in source.m.get("tables", {}).get(alias, {}):
-                    out += self.read_one(source, alias, cls, words, filters)
+                    out += self.read_one(source, alias, cls, words, filters, must)
         return out
 
-    def read_one(self, source, alias, cls, words, filters):
+    def read_one(self, source, alias, cls, words, filters, must):
         domain, m = self.domain, source.m
         links = [w for w in words if w in domain.refs(cls) and m["records"][alias].get("links", {}).get(w)]
         keys = [f"{ref}.{k}" for ref in links for k in self.deep_key(domain.refs(cls)[ref])]
         own = [s for w in words if w not in domain.refs(cls) for s in domain.spell(cls, w)]
         here = list(dict.fromkeys(w for w in [*own, *keys] if address(m, alias, w)))
-        usable = [f for f in self.plain(cls, filters) if address(m, alias, f[0])]
-        rows = self.once(source, cls, *build_sql(domain, m, alias, here, usable))
+        usable, sharp = ([f for f in self.plain(cls, some) if address(m, alias, f[0])] for some in (filters, must))
+        rows = self.once(source, cls, *build_sql(domain, m, alias, here, usable, sharp))
         codes = m["tables"][alias].get("codes", {})
         out = []
         for row in rows:
-            own = {w: codes.get(w, {}).get(row[w], row[w]) for w in here if w not in keys}
+            own = {w: self.meaning(source, cls, w, row[w], codes.get(w)) for w in here if w not in keys}
             record = self.typed(cls, own, m)
             for ref in links:
                 record[ref] = self.linked_identity(domain.refs(cls)[ref], row, f"{ref}.", m)
             place = source.place(m, alias, row["#row"])
             out.append({"#place": place, "#trust": source.trust, "#identity": domain.identity(cls, record), **record})
         return out
+
+    def meaning(self, source, cls, word, value, codes):
+        """What a code stands for. One that nobody has explained is not read, it could mean anything."""
+        if not codes or value is None or str(value) in codes:
+            return codes[str(value)] if codes and value is not None else value
+        self.not_read(source.id, cls, word)
+        return None
+
+    def not_read(self, source, cls, word):
+        self.unread[source, f"{cls}.{word}"] = self.unread.get((source, f"{cls}.{word}"), 0) + 1
 
     def once(self, source, cls, query, params):
         """Runs a query. One question often needs the same rows twice, they are only read the first time."""
@@ -161,8 +192,7 @@ class World:
             try:
                 parsed = parse(PARTS[kind][part] if part else kind, value, locale)
             except ValueError:  # left out, and said
-                at = (m["source"], f"{cls}.{first}")
-                self.unread[at] = self.unread.get(at, 0) + 1
+                self.not_read(m["source"], cls, first)
                 continue
             if part:
                 out |= {word: parsed[""]} if parsed else {}
@@ -188,11 +218,11 @@ class World:
         for word, op, value in filters:
             to = cls if word == "" else self.domain.refs(cls).get(word)
             if op == "one of" and to:
-                out += self.key_tests(to, f"{word}." if word else "", value)
+                out += self.key_tests(to, f"{word}." if word else "", value | getattr(value, "maybe", set()))
             elif op == "within":
                 start, end = value
-                period = self.domain.type_of(cls, word) == "period"
-                out += [(f"{word}.start" if period else word, "from", start), (f"{word}.end" if period else word, "to", end)]
+                period = self.domain.type_of(cls, word) == "period"  # one that only touches the time asked for is read too
+                out += [(f"{word}.end" if period else word, "from", start), (f"{word}.start" if period else word, "to", end)]
             else:
                 out.append((word, op, value))
         return out
@@ -218,25 +248,52 @@ class World:
         first, _, rest = word.partition(".")
         to = self.domain.refs(cls).get(first)
         if to and rest:
-            return first, "one of", {r["#identity"] for r in self.load(to, [], [(rest, op, value)])} - {None}
+            sure, maybe = self.split(to, [], [(rest, op, value)])
+            return first, "one of", Ids(*({r["#identity"] for r in some} - {None} for some in (sure, [r for r, _ in maybe])))
         return word, op, value
 
-    def holds(self, cls, record, filters):
-        """Does this record pass? If the sources disagree on a value, it passes when one of them does."""
-        for word, op, value in filters:
-            if word == "":
-                found = record["#identity"] in value
-            elif op == "within":
-                ends = self.ends(cls, record, word)
-                found = None not in ends and value[0] <= ends[0] and ends[1] <= value[1]
-            else:
-                said = [v for v, _ in record["#differs"].get(word, [])] or [record.get(word)]
-                found = any(self.passes(cls, word, v, op, value) for v in said if v is not None)
-            if not found:
-                return False
-        return True
+    def judge(self, cls, record, filters, ready=None):
+        """Does this record pass? True, False, or None if nobody can tell, with the words in doubt and why.
+
+        "ready" are the same filters after through_link, for a caller that has many records."""
+        ready, doubts = ready or [self.through_link(cls, *f) for f in filters], []
+        for (said, *_), (word, op, value) in zip(filters, ready, strict=True):
+            found, why = self.test(cls, record, word, op, value)
+            if found is False:
+                return False, []
+            if found is None:
+                doubts.append((said, why))
+        return (None, doubts) if doubts else (True, [])
+
+    def holds(self, cls, record, filters, ready=None):
+        """Does this record pass for sure?"""
+        return self.judge(cls, record, filters, ready)[0] is True
+
+    def test(self, cls, record, word, op, value):
+        """One filter on one record: (True, False or None, why nobody can tell)."""
+        if word == "":
+            return record["#identity"] in value, ""
+        if op == "within" and self.domain.type_of(cls, word) == "period":
+            start, end = self.ends(cls, record, word)
+            if start is None or end is None:
+                return None, "unknown"
+            inside = value[0] <= start and end <= value[1]
+            return (True, "") if inside else (False, "") if end < value[0] or start > value[1] else (None, "partly")
+        said = {v for v, _ in record["#said"].get(word, [])} or {record.get(word)}  # a sum of the ontology was never "said"
+        said |= {v for v, _ in record["#differs"].get(word, [])}
+        found = {self.passes(cls, word, v, op, value) for v in said if v is not None}
+        if not found and self.domain.may_be_empty(cls, word):
+            return False, ""
+        if found in ({True}, {False}):
+            return found.pop(), ""
+        return None, "differs" if len(found) > 1 else "unknown"
 
     def passes(self, cls, word, mine, op, value):
+        """True, False, or None if a link leads to something nobody can judge."""
+        if op == "within":
+            return value[0] <= mine <= value[1]
+        if mine in getattr(value, "maybe", ()):
+            return None
         if op in SYMBOL:
             return mine < value if SYMBOL[op] == "<" else mine > value
         if op == "like":
@@ -250,24 +307,31 @@ class World:
 
     # ---------- the one entry ----------
 
-    def load(self, cls, words, filters=()):
-        """Records of one class that pass the filters, with these words filled in, whatever source holds them."""
-        filters = [self.through_link(cls, *f) for f in filters]
+    def load(self, cls, words, filters=(), must=()):
+        """Records of one class that pass the filters for sure, with these words filled in, whatever source holds them."""
+        return self.split(cls, words, filters, must)[0]
+
+    def split(self, cls, words, filters=(), must=()):
+        """(records that pass, records that may pass as [(record, doubts)]). "must" is what a person may see: no maybe there."""
+        given, filters, must = filters, *([self.through_link(cls, *f) for f in some] for some in (filters, must))
         refs = self.domain.refs(cls)
         own = {w.partition(".")[0] for w in words} | {w for w in self.domain.classes[cls]["identity"]["key"]}
-        own |= {f[0] for f in filters if f[0]}
+        own |= {f[0] for f in [*filters, *must] if f[0]}
         own = [s for w in own for s in ([w] if w in refs else self.domain.spell(cls, w))]
-        raw = self.read(cls, own, filters)
+        raw = self.read(cls, own, [f for f in filters if f[0]], [f for f in [*filters, *must] if not f[0] or f in must])
         key = set(self.domain.key_words(cls))
-        if any(f[0] and f[0] not in key for f in filters):
+        if any(f[0] and f[0] not in key for f in [*filters, *must]):
             # A source may say something else about the same record. Read those records again, everywhere.
             ids = {r["#identity"] for r in raw} - {None}
-            raw = [r for r in raw if r["#identity"] is None] + (self.read(cls, own, [("", "one of", ids)]) if ids else [])
+            raw = [r for r in raw if r["#identity"] is None] + (self.read(cls, own, [], [("", "one of", ids)]) if ids else [])
             raw = [r for r in raw if r["#identity"] is None or r["#identity"] in ids]
-        merged = [r for r in self.combine(cls, raw) if self.holds(cls, r, filters)]
-        self.remember(cls, merged)
-        self.fill(cls, merged, words)
-        return merged
+        seen = [r for r in self.combine(cls, raw) if self.holds(cls, r, must, must)]
+        judged = [(r, *self.judge(cls, r, given, filters)) for r in seen]
+        sure, maybe = [r for r, found, _ in judged if found], [(r, doubts) for r, found, doubts in judged if found is None]
+        for some in (sure, [r for r, _ in maybe]):
+            self.remember(cls, some)
+            self.fill(cls, some, words)
+        return sure, maybe
 
     def fill(self, cls, records, words):
         """Load the linked records that a word such as account.holder.name goes through."""
@@ -279,13 +343,14 @@ class World:
         for ref, rest in needed.items():
             ids = {r.get(ref) for r in records} - {None}
             if ids:
-                self.load(refs[ref], rest, [("", "one of", ids)])
+                self.load(refs[ref], rest, must=[("", "one of", ids)])
 
     def remember(self, cls, records):
         for r in records:
             if r["#identity"]:
                 mine = self.known.setdefault(cls, {}).setdefault(r["#identity"], r)
                 mine.update({k: v for k, v in r.items() if k not in mine})
+                mine.update({k: r[k] | mine[k] for k in ("#said", "#differs")})
 
     def combine(self, cls, raw):
         """One record per identity. The most trusted source comes first. Different values are kept, to show both."""
@@ -321,6 +386,15 @@ class World:
             return other
         found = self.known.get(to, {}).get(other)
         return self.value(to, found, rest) if found else None
+
+    def differs(self, cls, record, word):
+        """What each source says about a word, if they disagree. Follows links by identity, like value does."""
+        first, _, rest = word.partition(".")
+        to = self.domain.refs(cls).get(first)
+        if to is None or not rest:
+            return record["#differs"].get(word, [])
+        found = self.known.get(to, {}).get(record.get(first))
+        return self.differs(to, found, rest) if found else []
 
     def compared_value(self, cls, record, word):
         """The value in the form two sources are compared in."""

@@ -1,0 +1,10 @@
+{
+ "job": "twice",
+ "think": false,
+ "seconds": 3.0,
+ "tokens": 16,
+ "prompt": "Someone asks: How much did we pay Kaveri Volt in October 2026, and how much Skylark Mobile?\n\nThey will get this: a list of the Payment records that pass every filter, each with its amount, and the sum of each number.\n  only where Payment.vendor.vendor_name is Kaveri Volt\n  only where Payment.paid_on within 2026-10-01 to 2026-10-31\n\nFor each part of the question below: is it in what they get? A list and what it adds up to are both in it when it says so.",
+ "reply": {
+  "how much Skylark Mobile": "no"
+ }
+}

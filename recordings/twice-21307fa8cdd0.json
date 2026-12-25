@@ -1,0 +1,10 @@
+{
+ "job": "twice",
+ "think": false,
+ "seconds": 2.0,
+ "tokens": 17,
+ "prompt": "Someone asks: What did we pay Tulsi Gas in total, and what was the weather that day?\n\nThey will get this: a list of the Payment records that pass every filter, each with its amount, and the sum of each number.\n  only where Payment.vendor.vendor_name is Tulsi Gas\n\nFor each part of the question below: is it in what they get? A list and what it adds up to are both in it when it says so.",
+ "reply": {
+  "what was the weather that day": "no"
+ }
+}

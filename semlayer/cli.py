@@ -4,7 +4,7 @@ semlayer setup                       create our tables and load the made-up clie
 semlayer onboard <source>            Name, Link, Compare, then the simulated admin reviews, then Check and Sign
 semlayer ask "question" [--as NAME]  ask as the admin, or as a member of the workspace
 semlayer changes                     what is different in the sources since they were signed. Reads new PDFs
-semlayer eval                        run every test question and score the answers
+semlayer eval                        run every test question, then all of them again with one source missing
 semlayer run                         all of the above, from nothing
 semlayer web                         the page on http://127.0.0.1:8060
 """
@@ -47,17 +47,19 @@ def onboard(name, say=print):
 
 
 def show_answer(out):
-    from semlayer.context.answer import title
+    from semlayer.context.wording import title
 
     print(f"\n{out.get('short', out['text'])}\n")
+    if out["rows"] and out["status"] == "not_enough":
+        print("  Records in doubt:")
     for r in out["rows"]:
         print(f"  {r['name']}: {', '.join(f'{title(k)} {v}' for k, v in r['shown'].items())}")
         for place in r["from"]:
             print(f"      from {place.get('file') or place['source'] + ', ' + place['table'] + ' ' + place['row']}")
         for x in r["linked"]:
             print(f"      {x['class'].lower()} {x['says']} ({x['because']})")
-    for gap in out["gaps"]:
-        print(f"  gap: {gap}")
+    for note in [*out["notes"], *out["gaps"]]:
+        print(f"  {note}")
 
 
 def main():

@@ -8,7 +8,7 @@ import json
 import os
 import time
 
-from openai import APIConnectionError, APITimeoutError, InternalServerError, OpenAI
+from openai import APIConnectionError, APITimeoutError, InternalServerError, OpenAI, RateLimitError
 
 from semlayer import config
 from semlayer.knowledge.store import system
@@ -91,7 +91,7 @@ def send(prompt, schema, think):
             if end != "length":
                 return text, tokens
             warmth += 0.3
-        except (APIConnectionError, APITimeoutError, InternalServerError):
+        except (APIConnectionError, APITimeoutError, InternalServerError, RateLimitError):
             if wait is None:
                 raise
             time.sleep(wait)
