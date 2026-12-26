@@ -34,6 +34,7 @@ NOT_THIS = "I cannot work that out."
 LEFT_OUT = {
     ask.NO_WORD: "Nothing here is about {}.",
     ask.MISREAD: "I read it as {}, and I am not sure that you mean that.",
+    ask.UNTOUCHED: "I am not sure what you mean with {}.",
     ask.SECOND: "I answer one question at a time. Ask {} on its own.",
     ask.OTHER_SUM: "I can list, count, add up and find the largest or the latest, but not {}.",
 }
@@ -117,7 +118,7 @@ def conclude(world, packs, request, found, filters, terms, never, rule, gaps, to
     """Checks if there is enough, and writes the answer into out if so. Returns (reasons, the rows behind them)."""
     cls, domain, measure = request["about"], world.domain, request["measure"]
     words = [w for w in dict.fromkeys([measure, *request["show"], request["order_by"]]) if w]
-    rows_of = lambda records: [row(world, cls, r, words, found.linked) for r in records]  # noqa: E731
+    rows_of = lambda records: [row(world, cls, r, words, found) for r in records]  # noqa: E731
     # Who, what and when. If the question gives a record's own name or number, no other record can belong in the answer.
     subject = [f for f in filters if "." in f[0] or domain.type_of(cls, f[0]) in (*ask.NAMES, "date", "period")]
     by_its_name = any("." not in f[0] and domain.type_of(cls, f[0]) in ask.NAMES for f in filters)
@@ -165,7 +166,9 @@ def not_covered(left_out):
     if ask.NO_WORD in parts:
         parts.pop(ask.MISREAD, None)  # it was taken for something else because there is no word for it
     reasons = [LEFT_OUT[reason].format(enough.listed(dict.fromkeys(names))) for reason, names in parts.items()]
-    return refused(reasons) if parts.keys() & {ask.NO_WORD, ask.MISREAD} else refused(reasons, NOT_THIS, "cannot")
+    if parts.keys() & {ask.NO_WORD, ask.MISREAD, ask.UNTOUCHED}:
+        return refused(reasons)
+    return refused(reasons, NOT_THIS, "cannot")
 
 
 # ---------- filters ----------
@@ -333,10 +336,12 @@ def give(world, request, rows, state, asked):
 
 
 def in_words(r):
-    """One record, and what the rule linked to it."""
+    """One record, and what the rule linked to it. If that is nothing it says so, or nobody knows that it was looked for."""
     yield f"{r['name']}: {', '.join(f'{title(w)} {v}' for w, v in r['shown'].items())}"
     for x in r["linked"]:
         yield f"  {plural(x['class'], 1)}: {x['says']} ({x['because']})"
+    for name in r["without"]:
+        yield f"  no {name} found"
 
 
 def said(head, lines=(), tail=""):
@@ -344,8 +349,10 @@ def said(head, lines=(), tail=""):
     return {"text": "\n".join(filter(None, [head, *lines, tail])), "short": "\n".join(filter(None, [head, tail]))}
 
 
-def row(world, cls, record, words, linked):
+def row(world, cls, record, words, found):
     shown, raw, either_way = {}, {}, {}
+    linked = found.linked.get(id(record), [])
+    looked_for = dict.fromkeys(found.linked_classes) if id(record) in found.linked else []
     for w in words:
         value, unit, write = world.value(cls, record, w), unit_of(world, cls, record, w), writer(world.domain, cls, w)
         raw[w], raw[f"{w}#unit"] = value, unit
@@ -364,7 +371,8 @@ def row(world, cls, record, words, linked):
         "raw": raw,
         "either": either_way,
         "from": record["#from"],
-        "linked": linked.get(id(record), []),
+        "linked": linked,
+        "without": [plural(c, 1) for c in looked_for if c not in {x["class"] for x in linked}],
     }
 
 

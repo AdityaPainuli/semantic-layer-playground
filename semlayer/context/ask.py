@@ -9,6 +9,7 @@ quietly wrong and answer another question than the one that was asked. It gets o
 """
 
 import json
+import re
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 
@@ -16,7 +17,7 @@ from semlayer.context import rules
 from semlayer.context.wording import names_of, spoken
 from semlayer.models.router import TEXT, ask, one_of, shape
 from semlayer.onboarding.suggest import class_text
-from semlayer.values import norm, parse_date
+from semlayer.values import norm, parse_date, snake
 
 NONE, NOTHING = "none", "nothing"
 NAMES = ("string", "person_name", "masked_ref")
@@ -47,6 +48,9 @@ Question: {question}
 NO_WORD, SECOND, OTHER_SUM, COVERED = "no word fits it", "a second question", "another calculation", "covered after all"
 SAME, MISREAD = "yes", "no, of something else"
 WANTED, EXTRA = "asked for", "an extra"
+UNTOUCHED = "nothing in the request is about it"
+# Words that only say that a number is the end of a longer one.
+ENDING = "the that which whose with ends ending in last four 4 digits are".split()
 LOOK = """{prompt}
 
 You answered:
@@ -124,7 +128,8 @@ def request(question, domain, today, actor):
         out, problem = understood(question, prompt, reply, domain, written)
         if not problem or last_chance:
             return out  # with a problem left it says so, and nobody guesses
-        prompt += f"\n\nYou answered:\n{reply}\nThat does not work: {problem}. {elsewhere(domain)} Give the full answer again."
+        hints = " ".join([elsewhere(domain), *ends(question, domain)])
+        prompt += f"\n\nYou answered:\n{reply}\nThat does not work: {problem}. {hints} Give the full answer again."
 
 
 def understood(question, prompt, reply, domain, written):
@@ -136,9 +141,60 @@ def understood(question, prompt, reply, domain, written):
         return {"why": reply["why"], "about": None, "cannot": lost}, str(error)
     if "cannot" in out:
         return out, ""
+    if lost := untouched(question, domain, out):
+        return out | {"left_out": [(word, UNTOUCHED) for word in lost]}, f"nothing in it is about '{', '.join(lost)}'"
     out |= second_look(question, prompt, reply, out, domain)
     says = {NO_WORD: "it leaves out '{}'", MISREAD: "the question does not say '{}', or says it of something else"}
     return out, ", and ".join(says[why].format(part) for part, why in out["left_out"] if why in says)
+
+
+def untouched(question, domain, r):
+    """What the question says about a thing that the request has nothing from. "Who paid" is not the holder of the account.
+
+    No link leads from a bill to its payments. Only a rule of the ontology does, and the model tends to miss that. So a
+    list gets the payments next to each bill. In any other case nobody knows what is meant."""
+    known, lost = reached(domain, r), []
+    sums = {added_up(domain, name): name for name, m in domain.metrics.items() if m["of"] == r["about"]}
+    said = set(norm(question).split()) - {word for cls in known for word in acts(domain, cls)}
+    for cls in domain.classes:
+        if cls in known:
+            continue
+        about = said & acts(domain, cls)
+        if cls in sums:  # "pay" and "payments" are about a Payment too
+            about |= {word for word in said if len(word) > 2 and norm(cls).startswith(word.removesuffix("s"))}
+        if about and cls in sums and r["give"] == "list":
+            r["show"].append(sums[cls])
+        else:
+            lost += sorted(about)
+    return lost
+
+
+def acts(domain, cls):
+    """What is done to a thing. The names of its dates say it: an Order with a placed_on is something that is placed."""
+    dates = [norm(word).split() for word, kind in domain.words(cls, 0).items() if kind == "date"]
+    return {word for words in dates for word in words} - {"on", "at", "date", "day"}
+
+
+def reached(domain, r):
+    """The classes a request has something from."""
+    cls, terms = r["about"], domain.terms_of(r["about"])
+    used = [w for w in (*r["show"], r["measure"], r["order_by"], *(f[0] for f in r["filters"])) if w]
+    words = [w for w in used if w not in terms] + [test["path"] for w in used if w in terms for test in terms[w]["tests"]]
+    return {cls, *(domain.end_of(cls, w)[0] for w in words), *(added_up(domain, w) for w in words if w in domain.metrics)}
+
+
+def added_up(domain, metric):
+    """The class whose records a metric adds up."""
+    return domain.relations[rules.relation_of(domain.metrics[metric]["value"])]["from"]
+
+
+def ends(question, domain):
+    """For another try. No word seems to fit "ending 1234", so the model gives up or takes it for a year."""
+    kept = [f"{cls}.{w}" for cls in domain.classes for w, kind in domain.words(cls).items() if kind == "masked_ref"]
+    for number in re.findall(r"\d{4,}\b", question):
+        if kept and not number.startswith("20"):
+            only = f"Only the last four digits of {' or '.join(kept)} are kept, so if the question means one that ends in"
+            yield f"{only} {number[-4:]}, the test is: is {number[-4:]}. The number of anything else, such as a card, has no word."
 
 
 def elsewhere(domain):
@@ -159,7 +215,7 @@ def second_look(question, prompt, reply, r, domain):
     more, will_get = "", gets(domain, r)
     part = shape({"part": TEXT, "reason": one_of(NO_WORD, SECOND, OTHER_SUM, COVERED)})
     form = {"left_out": {"type": "array", "items": part, "maxItems": 5}}
-    said = {f"{n}. {in_ontology(r['about'], f)}": f for n, f in enumerate(r["filters"], 1)}
+    said = {f"{n}. {in_ontology(domain, r['about'], f)}": f for n, f in enumerate(r["filters"], 1)}
     if said:
         form |= {"meant": shape({s: one_of(SAME, MISREAD) for s in said})}
         more += MEANT.format(misread=MISREAD)
@@ -170,15 +226,27 @@ def second_look(question, prompt, reply, r, domain):
     look = LOOK.format(prompt=prompt, reply=json.dumps(reply, ensure_ascii=False), gets=will_get, more=more, **names)
     found = ask("look", look, shape(form), "personal", think=False)
 
-    in_filter = {norm(str(f[2])) for s, f in said.items() if found["meant"][s] == SAME}
-    left_out = [(p["part"].strip(), p["reason"]) for p in found["left_out"]]
-    left_out = [(part, why) for part, why in left_out if why != COVERED and norm(part) not in in_filter]
+    sure = [f for s, f in said.items() if found["meant"][s] == SAME]
+    left_out = [(p["part"].strip(), p["reason"]) for p in found["left_out"] if p["reason"] != COVERED]
+    left_out = [(part, why) for part, why in left_out if not any(holds(domain, r["about"], f, part) for f in sure)]
     left_out = really_second(question, will_get, said, left_out)
     for s, f in said.items():
         if found["meant"][s] == MISREAD:
             left_out.append(("".join(spoken(domain, r | {"filters": [f]})).removeprefix(" for "), MISREAD))
     asked = [w for w, kind in found["shown"].items() if kind == WANTED] if "shown" in found else r["show"]
     return {"left_out": left_out, "asked": asked}
+
+
+def holds(domain, cls, f, part):
+    """Is this part of the question all in one filter? Of an account number only the last digits are kept, so
+    "account ending 1234" is no more than 1234. The model does not always see that."""
+    word, _, value = f
+    if domain.type_of(cls, word) != "masked_ref":
+        return norm(part) == norm(value)
+    end, field = domain.end_of(cls, word)
+    extra = {*ENDING, *norm(f"{snake(end)} {field}").split()}
+    left = [w for w in norm(part).split() if w not in extra]
+    return len(left) == 1 and left[0].endswith(value)
 
 
 def really_second(question, will_get, said, left_out):
@@ -192,9 +260,11 @@ def really_second(question, will_get, said, left_out):
     return [(part, why) for part, why in left_out if why != SECOND or given[part] == "no"]
 
 
-def in_ontology(cls, f):
+def in_ontology(domain, cls, f):
     """One filter, for the model: Order.placed_on within 2026-01-01 to 2026-01-31."""
     word, test, value = f
+    if domain.type_of(cls, word) == "masked_ref":
+        test = "ends in"  # that is what it does, and "is" makes the model look for the whole number
     return f"{cls}.{word} {test} {' to '.join(map(str, value)) if isinstance(value, list) else value}"
 
 
@@ -206,7 +276,7 @@ def gets(domain, r):
     if r["order_by"] and r["first"]:
         out = f"of {some}, the {r['first']} with the {r['order'].split()[0]} {r['order_by']}, with its {', '.join(r['show']) or r['measure']}."
     for name in {r["measure"], *r["show"]} & set(domain.metrics):
-        start = domain.relations[rules.relation_of(domain.metrics[name]["value"])]["from"]
+        start = added_up(domain, name)
         out += f" Next to each {cls} every {start} that belongs to it, with its {', '.join(names_of(domain, start))}. So that shows who, when and how much."
     return out
 
@@ -278,7 +348,11 @@ def value(domain, cls, f, written):
     allowed = ["yes", "no"] if kind in ("term", "bool") else domain.field(*domain.end_of(cls, word)).get("values")
     if not said or (allowed and norm(said) not in map(norm, allowed)):
         raise Unclear(f"{word} cannot be '{said}'" + (f", it is one of {', '.join(allowed)}" if allowed else ""))
-    if kind in NAMES and f" {norm(said)} " not in written:
+    typed = f" {norm(said)} " in written
+    if kind == "masked_ref" and len(digits := re.sub(r"\D", "", said)) >= 4:
+        said = digits[-4:]  # no more is kept, so "ending in 1234" is 1234
+        typed = typed or f"{said} " in written
+    if kind in NAMES and not typed:
         raise Unclear(f"the question does not write '{said}', so it is no {word}")
     return test, said
 

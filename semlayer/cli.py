@@ -58,6 +58,8 @@ def show_answer(out):
             print(f"      from {place.get('file') or place['source'] + ', ' + place['table'] + ' ' + place['row']}")
         for x in r["linked"]:
             print(f"      {x['class'].lower()} {x['says']} ({x['because']})")
+        for name in r["without"]:
+            print(f"      no {name} found")
     for note in [*out["notes"], *out["gaps"]]:
         print(f"  {note}")
 

@@ -105,9 +105,13 @@ The model does the first one. Everything else is code, and none of it knows abou
 | 18 questions in 3 wordings each | 54 of 54 right |
 | 14 other questions | 13 of 14 right |
 | 132 questions I built the rule above with, 67 of them without a good answer | 132 of 132 right |
-| 40 questions another model wrote, 20 of them without a good answer, asked once | 39 of 40 right, no wrong answer |
+| 40 questions another model wrote | 39 of 40 right the first time, no wrong answer |
+| 32 more, about account numbers | 25 of 32 right the first time, 1 wrong answer |
+| 32 more, about account numbers, who paid and when | 26 of 32 right the first time, 1 wrong answer |
 
-The last line is the honest one. I tuned on all the others, so those had to work. The 40 come from another model that saw only the data, not the code. I did the same with the first version, and with one source taken away:
+The last three lines are the honest ones. I tuned on all the others, so those had to work. These come from another model that saw only the data, not the code. Almost half of them have no good answer. After each set I fixed what I could. Now it is 96 of 104, and no wrong answer.
+
+I asked the first 40 with my first version too, and with one source taken away:
 
 | Wrong answers to those 40 | First version | Now |
 |---|---|---|
@@ -115,11 +119,11 @@ The last line is the honest one. I tuned on all the others, so those had to work
 | Without the PDFs | 8 | 1 |
 | Without the database | 7 | 1 |
 
-The price is small. It refuses 1 of the 20 that have an answer ("whose is the Skylark number ending 2277?"). The first version refused 1 too, another one.
+The price is a needless no. 57 of the 104 have an answer, and 8 of those do not get it. In 3 the ontology has no word for something ("SIM", "paid late", "in this family"), and it says which. In 2 the model takes the account number for another kind of number. 2 would have to go from a payment back to its bill or account, which it cannot do yet. In 1 the second look is just wrong.
 
-The 1s are the limit of this. With a source gone as if it had never existed, nothing shows that a bill had another amount there ("how much is the broadband bill for this month?"), or that there was a larger one ("what was the highest Skylark bill?"). If the source is listed but not signed yet, or the database is down, it does know. Then none of the 240 questions gets an answer.
+The 1s are the limit of this. With a source gone as if it had never existed, nothing shows that a bill had another amount there ("how much is the broadband bill for this month?"), or that there was a larger one ("what was the highest Skylark bill?"). Counting has the same problem ("how many bills are there for account 9118"). If the source is listed but not signed yet, or the database is down, it does know. Then none of the 304 questions gets an answer.
 
-The 3 bills that are in both places count once. All 240 questions and answers are in [results/answers.md](results/answers.md).
+The 3 bills that are in both places count once. All 304 questions and answers are in [results/answers.md](results/answers.md).
 
 A question takes 8 to 10 seconds with a Qwen4 35B, nearly all of it the model. It was 6 before the second look.
 
@@ -133,6 +137,8 @@ A question takes 8 to 10 seconds with a Qwen4 35B, nearly all of it the model. I
 - **Say what you did not check.** "No overdue bills" is only true if every bill was looked at. Now it says how many were.
 - **One line in a prompt moves answers it has nothing to do with.** I reworded one sentence to fix one question, and five others broke. So that prompt is frozen now, and the odd case gets a small question of its own.
 - **New questions, not new wordings.** 54 of 54 looked finished. 14 questions I had never tried found a hole right away.
+- **One miss is rarely alone.** "Whose is the Skylark number ending 2277?" got no answer. 1 of 40, it looked like bad luck. 32 more questions about account numbers found 6 more without an answer, and one that was wrong: "who paid the internet bill" showed the name on the bill, and someone else had paid it.
+- **The second look is a model too.** It said that no word fits "ending 2277", with the right account in front of it. Only the last four digits are kept, so that is all there is. Code knows that. Where code can know better, code decides now.
 
 ## What is not here
 
@@ -143,6 +149,7 @@ A question takes 8 to 10 seconds with a Qwen4 35B, nearly all of it the model. I
 - If a source was never connected and nothing in the others points to it, nobody can tell. Then it says which dates the answer covers.
 - It lists, counts, adds up and finds the largest or the latest. No averages, no "per company" or "per month" yet. It says so.
 - It can go from a bill to its payments, not from a payment to its bill.
+- It only knows the words in the ontology. There are no other names for them yet, like "meter" or "SIM" for an account.
 
 ## Run it
 
@@ -154,7 +161,7 @@ uv run semlayer run
 uv run semlayer web
 ```
 
-`run` onboards both sources, asks all 240 questions, and asks them again with one source missing. That takes half a minute. `web` opens http://127.0.0.1:8060, where you can click "Start over" and do the review yourself.
+`run` onboards both sources, asks all 304 questions, and asks them again with one source missing. That takes less than a minute. `web` opens http://127.0.0.1:8060, where you can click "Start over" and do the review yourself.
 
 The recording only knows the questions in `data/` and the answers the simulated reviewer gave. For your own, copy `.env.example` to `.env` and point it at a model. Then:
 

@@ -4,7 +4,7 @@ import pytest
 
 from semlayer import config
 from semlayer.connectors import connect
-from semlayer.context.answer import ADMIN, answer, person, work
+from semlayer.context.answer import ADMIN, answer, in_words, person, work
 from semlayer.context.facts import World
 from semlayer.context.sources import open_sources
 from semlayer.evaluate import run, without, wordings, wrong_answers
@@ -47,6 +47,8 @@ UNNOTICED = {
         "Number of bills from Skylark Mobile so far?",
         "How many bills do I have?",
         "what was the highest Skylark bill?",
+        "how many bills are there for account 9118",
+        "How many of the Kaveri Volt 0562 bills stayed under 1,000 rupees?",
     },
 }
 
@@ -180,6 +182,17 @@ def test_a_member_learns_that_a_bill_is_paid_but_not_by_whom(domain, ask, named)
     assert any("may not open" in s for s in says) and not any("Anita" in s or "Vikram" in s for s in says)
     everyone = [x["says"] for r in ask(cls, give="list", show=[metric])["rows"] for x in r["linked"]]
     assert any("Anita" in s for s in everyone)
+
+
+def test_a_bill_nobody_paid_says_so(domain, ask, named):
+    """ "On which day was it paid?" got the bill with all of it still open, and not a word about a payment."""
+    cls, amount = named("bill.amount")
+    metric, payment = next(iter(domain.metrics)), named("payment.amount")[0].lower()
+    rows = ask(cls, give="list", show=[amount, metric])["rows"]
+    never = [r for r in rows if r["raw"][metric] == r["raw"][amount]]
+    assert 0 < len(never) < len(rows) and never == [r for r in rows if r["without"]]
+    assert all([*in_words(r)][-1] == f"  no {payment} found" for r in never)
+    assert not any(r["without"] for r in ask(cls, give="list", show=[amount])["rows"])  # nobody looked for one
 
 
 def test_every_answer_leaves_a_receipt_with_the_versions_it_leans_on(signed, packs):
