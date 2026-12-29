@@ -133,3 +133,10 @@ alter table model_runs add column if not exists tokens_in int;
 alter table model_runs add column if not exists model text;
 alter table fact_reads add column if not exists question_id uuid;
 alter table decision_receipts add column if not exists question_id uuid;
+
+-- ---------- the role a query of the model runs as ----------
+-- It gets the right to read the temporary tables of one question, for as long as they are there. Nothing else is ever granted.
+do $$ begin
+  create role semlayer_query nologin;
+exception when duplicate_object or unique_violation then null;
+end $$;

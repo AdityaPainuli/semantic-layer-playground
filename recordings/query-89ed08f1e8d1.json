@@ -1,0 +1,55 @@
+{
+ "job": "query",
+ "think": false,
+ "seconds": 22.6,
+ "tokens_in": 1648,
+ "tokens": 657,
+ "prompt": "You answer questions about a company with a PostgreSQL query. This is all there is, as tables:\n\npolicy_coverage: A specific coverage line within a policy for an insurable object during a period.\n  policy_id (bigint -> policy.id): \n  coverage_period_end (date): the last day. The dates the coverage is in force, from the day it starts to the day it ends.\n  coverage_period_start (date): the first day. The dates the coverage is in force, from the day it starts to the day it ends.\n  row_number (text): Internal number for this coverage line; it carries no business meaning.\n  id (bigint): stands for t\n\n[3,060 characters are left out here]\n\nwing the last day it is in force.\n  policy_number (text): The reference number printed on the policy that identifies it to the customer and the company.\n  id (bigint): stands for this policy here, only to join with\n\nclaim: A single insurance claim filed against an insurable object.\n  catastrophe_id (bigint -> catastrophe.id): \n  claim_number (text): The company's own reference number for this claim.\n  close_date (date): The day the claim was closed; together with the open date it shows the span the claim was being handled.\n  open_date (date): The day the claim was opened; together with the close date it shows the span the claim was being handled.\n  id (bigint): stands for this claim here, only to join with\n\nToday is 2020-06-30. Use that day, not the clock of the database. So this year is 2020 and last year is 2019. This month began on 2020-06-01, and last month is 2020-05-01 to 2020-05-31.\n\nQuestion: What are the loss payment, loss reserve, expense payment, expense reserve amount by claim number and corresponding policy number, policy holder, premium amount paid and the agent who sold it?\n\nWrite one PostgreSQL query whose result is the answer.\n- Show the number and the name of each thing that has a row, and every value the person asks for. A percentage is a number from 0 to 100. Do not round, code does.\n- How long something took is the later day minus the earlier one, without adding a day.\n- If it asks for one number, give one row with that number, and no list of what it is made of. Give several rows only if it asks for a list, or for a number for each of something.\n- One row for each thing it asks about. Do not repeat a thing only to show details that nobody asked for.\n- Compare names with = and write them as the question does. Code finds out how they are really written, and it says so if there is none like that.\n- Use only numbers from the question or from the tables. Never estimate one.\n- Join things only by their ids, along the arrows.\n- If there can be several rows of one thing, add each list up on its own before you join it with another one.\n- If no column holds what the question needs, say what is missing instead and write no query. Another column that is only near it is no answer. If it asks for two things and only one of them has a column, that is missing too.\n- You see the columns and not what is in them. So never say that a name or a record is missing. Write the query and it will show.\n- You can look at the result of a query before you decide. You hear how many rows it has and what kind of values, not the rows. Most questions do not need that.\n\nReply with one of these:\n- \"answer\": the query (sql), one sentence that says what it answers and how you understood the question (why), the columns that tell its rows apart (row_is, empty if there is one row), and for every value the question asks for the words it uses for it and your column (shows)\n- \"look\": a query to look at first (sql)\n- \"cannot\": what the data does not have, in one sentence",
+ "reply": {
+  "answer": {
+   "why": "For each claim, I join through claim_coverage to policy_coverage and then to policy to get the policy number. I join agreement_role twice to get the policy holder and agent. I sum loss payments, loss reserves, expense payments, and expense reserves from claim_amount via the respective designation tables. I sum premium amounts from policy_amount via the premium designation table. All claims are included with LEFT JOINs so every claim shows even if some amounts are missing.",
+   "sql": "SELECT\n  c.claim_number,\n  p.policy_number,\n  ph.party_id AS policy_holder,\n  ag.party_id AS agent,\n  COALESCE(SUM(DISTINCT lp_ca.claim_amount), 0) AS loss_payment,\n  COALESCE(SUM(DISTINCT lr_ca.claim_amount), 0) AS loss_reserve,\n  COALESCE(SUM(DISTINCT ep_ca.claim_amount), 0) AS expense_payment,\n  COALESCE(SUM(DISTINCT er_ca.claim_amount), 0) AS expense_reserve,\n  COALESCE(SUM(DISTINCT prem_pa.amount), 0) AS premium_amount\nFROM claim c\nJOIN claim_coverage cc ON cc.claim_id = c.id\nJOIN policy_coverage pc ON pc.id = cc.policy_coverage_detail_identifier_id\nJOIN policy p ON p.id = pc.policy_id\nLEFT JOIN agreement_role ph ON ph.agreement_id = p.id AND ph.party_role = 'policy holder'\nLEFT JOIN agreement_role ag ON ag.agreement_id = p.id AND ag.party_role = 'agent'\nLEFT JOIN claim_amount lp_ca ON lp_ca.claim_id = c.id\n  AND lp_ca.id IN (SELECT claim_amount_id FROM loss_payment)\nLEFT JOIN claim_amount lr_ca ON lr_ca.claim_id = c.id\n  AND lr_ca.id IN (SELECT claim_amount_id FROM loss_reserve)\nLEFT JOIN claim_amount ep_ca ON ep_ca.claim_id = c.id\n  AND ep_ca.id IN (SELECT claim_amount_id FROM expense_payment)\nLEFT JOIN claim_amount er_ca ON er_ca.claim_id = c.id\n  AND er_ca.id IN (SELECT claim_amount_id FROM expense_reserve)\nLEFT JOIN policy_amount prem_pa ON prem_pa.policy_id = p.id\n  AND prem_pa.id IN (SELECT premium_id FROM premium)\nGROUP BY c.claim_number, p.policy_number, ph.party_id, ag.party_id",
+   "row_is": [
+    "claim_number"
+   ],
+   "shows": [
+    {
+     "words": "claim number",
+     "column": "claim_number"
+    },
+    {
+     "words": "policy number",
+     "column": "policy_number"
+    },
+    {
+     "words": "policy holder",
+     "column": "policy_holder"
+    },
+    {
+     "words": "agent",
+     "column": "agent"
+    },
+    {
+     "words": "loss payment",
+     "column": "loss_payment"
+    },
+    {
+     "words": "loss reserve",
+     "column": "loss_reserve"
+    },
+    {
+     "words": "expense payment",
+     "column": "expense_payment"
+    },
+    {
+     "words": "expense reserve",
+     "column": "expense_reserve"
+    },
+    {
+     "words": "premium amount paid",
+     "column": "premium_amount"
+    }
+   ]
+  }
+ }
+}

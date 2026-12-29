@@ -1,0 +1,51 @@
+{
+ "job": "query",
+ "think": false,
+ "seconds": 23.2,
+ "tokens_in": 2778,
+ "tokens": 693,
+ "prompt": "You answer questions about a company with a PostgreSQL query. This is all there is, as tables:\n\nclaim: A single insurance claim filed against an insurable object.\n  id (bigint): stands for this claim here, only to join with\n  open_date (date): The day the claim was opened; together with the close date it shows the span the claim was being handled.\n  close_date (date): The day the claim was closed; together with the open date it shows the span the claim was being handled.\n  claim_number (text): The company's own reference number for this claim.\n  catastrophe_id (bigint -> catastrophe.id): \n\npol\n\n[6,985 characters are left out here]\n\n p.id AND ar.party_role = 'policy holder'\nLEFT JOIN policy_amount pa ON pa.policy_id = p.id AND pa.amount_type = 'Year'\nLEFT JOIN premium pr ON pr.premium_id = pa.id\nGROUP BY c.claim_number, p.policy_number, ar.party_id\nORDER BY c.claim_number\nIts result:\n2 rows\n  claim_number: 2 different texts\n  policy_number: 1 different texts\n  policy_holder: 1 different texts\n  loss_payment: 2 different values, 6000.00 to 11500.00\n  loss_reserve: 2 different values, 5000.00 to 10500.00\n  expense_payment: 2 different values, 6500.00 to 12000.00\n  expense_reserve: 2 different values, 5500.00 to 11000.00\n  premium_amount: 1 different values, 344000.00 to 344000.00\n\nYou wrote:\nSELECT\n  c.claim_number,\n  p.policy_number,\n  ar.party_id AS policy_holder,\n  SUM(CASE WHEN lp.id IS NOT NULL THEN ca.claim_amount END) AS loss_payment,\n  SUM(CASE WHEN lr.id IS NOT NULL THEN ca.claim_amount END) AS loss_reserve,\n  SUM(CASE WHEN ep.id IS NOT NULL THEN ca.claim_amount END) AS expense_payment,\n  SUM(CASE WHEN er.id IS NOT NULL THEN ca.claim_amount END) AS expense_reserve,\n  SUM(pa.amount) AS premium_amount\nFROM claim c\nJOIN claim_amount ca ON ca.claim_id = c.id\nLEFT JOIN loss_payment lp ON lp.claim_amount_id = ca.id\nLEFT JOIN loss_reserve lr ON lr.claim_amount_id = ca.id\nLEFT JOIN expense_payment ep ON ep.claim_amount_id = ca.id\nLEFT JOIN expense_reserve er ON er.claim_amount_id = ca.id\nLEFT JOIN claim_coverage cc ON cc.claim_id = c.id\nLEFT JOIN policy_coverage pc ON pc.id = cc.policy_coverage_detail_identifier_id\nLEFT JOIN policy p ON p.id = pc.policy_id\nLEFT JOIN agreement_role ar ON ar.agreement_id = p.id AND ar.party_role = 'policy holder'\nLEFT JOIN policy_amount pa ON pa.policy_id = p.id AND pa.amount_type = 'Year'\nLEFT JOIN premium pr ON pr.premium_id = pa.id\nGROUP BY c.claim_number, p.policy_number, ar.party_id\nORDER BY c.claim_number\nCode checked it and says:\n- SUM(CASE WHEN lp.id IS NOT NULL THEN ca.claim_amount END) takes the same row of ca more than once: the joins give 40 rows for 8 different ones. Add each list up on its own first, one row for each thing, and then join the sums.\n- SUM(CASE WHEN lr.id IS NOT NULL THEN ca.claim_amount END) takes the same row of lr more than once: the joins give 10 rows for 2 different ones. Add each list up on its own first, one row for each thing, and then join the sums.\n- SUM(CASE WHEN ep.id IS NOT NULL THEN ca.claim_amount END) takes the same row of ca more than once: the joins give 40 rows for 8 different ones. Add each list up on its own first, one row for each thing, and then join the sums.\n- SUM(CASE WHEN er.id IS NOT NULL THEN ca.claim_amount END) takes the same row of er more than once: the joins give 10 rows for 2 different ones. Add each list up on its own first, one row for each thing, and then join the sums.\n- SUM(pa.amount) takes the same row of pa more than once: the joins give 40 rows for 5 different ones. Add each list up on its own first, one row for each thing, and then join the sums.\nGive the full answer again.",
+ "reply": {
+  "answer": {
+   "why": "For each claim, I aggregate loss payments, loss reserves, expense payments, and expense reserves from claim_amount by joining each type separately to avoid duplication, then link to the policy via claim_coverage to get the policy number, policy holder from agreement_role, and the premium amount from policy_amount joined to premium.",
+   "sql": "SELECT\n  c.claim_number,\n  p.policy_number,\n  ar.party_id AS policy_holder,\n  lp_sum.loss_payment,\n  lr_sum.loss_reserve,\n  ep_sum.expense_payment,\n  er_sum.expense_reserve,\n  prem_sum.premium_amount\nFROM claim c\nLEFT JOIN LATERAL (\n  SELECT SUM(ca.claim_amount) AS loss_payment\n  FROM claim_amount ca\n  JOIN loss_payment lp ON lp.claim_amount_id = ca.id\n  WHERE ca.claim_id = c.id\n) lp_sum ON TRUE\nLEFT JOIN LATERAL (\n  SELECT SUM(ca.claim_amount) AS loss_reserve\n  FROM claim_amount ca\n  JOIN loss_reserve lr ON lr.claim_amount_id = ca.id\n  WHERE ca.claim_id = c.id\n) lr_sum ON TRUE\nLEFT JOIN LATERAL (\n  SELECT SUM(ca.claim_amount) AS expense_payment\n  FROM claim_amount ca\n  JOIN expense_payment ep ON ep.claim_amount_id = ca.id\n  WHERE ca.claim_id = c.id\n) ep_sum ON TRUE\nLEFT JOIN LATERAL (\n  SELECT SUM(ca.claim_amount) AS expense_reserve\n  FROM claim_amount ca\n  JOIN expense_reserve er ON er.claim_amount_id = ca.id\n  WHERE ca.claim_id = c.id\n) er_sum ON TRUE\nLEFT JOIN LATERAL (\n  SELECT SUM(pa.amount) AS premium_amount\n  FROM claim_coverage cc\n  JOIN policy_coverage pc ON pc.id = cc.policy_coverage_detail_identifier_id\n  JOIN policy_amount pa ON pa.policy_id = pc.policy_id AND pa.amount_type = 'Year'\n  JOIN premium pr ON pr.premium_id = pa.id\n  WHERE cc.claim_id = c.id\n) prem_sum ON TRUE\nLEFT JOIN LATERAL (\n  SELECT p2.policy_number, ar.party_id\n  FROM claim_coverage cc\n  JOIN policy_coverage pc ON pc.id = cc.policy_coverage_detail_identifier_id\n  JOIN policy p2 ON p2.id = pc.policy_id\n  LEFT JOIN agreement_role ar ON ar.agreement_id = p2.id AND ar.party_role = 'policy holder'\n  WHERE cc.claim_id = c.id\n  LIMIT 1\n) policy_info ON TRUE\nORDER BY c.claim_number",
+   "row_is": [
+    "claim_number"
+   ],
+   "shows": [
+    {
+     "words": "claim number",
+     "column": "claim_number"
+    },
+    {
+     "words": "policy number",
+     "column": "policy_number"
+    },
+    {
+     "words": "policy holder",
+     "column": "policy_holder"
+    },
+    {
+     "words": "loss payment",
+     "column": "loss_payment"
+    },
+    {
+     "words": "loss reserve",
+     "column": "loss_reserve"
+    },
+    {
+     "words": "expense payment",
+     "column": "expense_payment"
+    },
+    {
+     "words": "expense reserve",
+     "column": "expense_reserve"
+    },
+    {
+     "words": "premium amount paid",
+     "column": "premium_amount"
+    }
+   ]
+  }
+ }
+}

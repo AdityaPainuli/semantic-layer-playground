@@ -22,6 +22,8 @@ from semlayer.packs.domain import Domain
 from semlayer.packs.envelope import fingerprint
 from semlayer.values import PARTS, TYPES
 
+WAYS = ("form", "query")  # the model fills in a form, or it writes a query in words of the ontology
+
 app = FastAPI(title="semantic-layer-playground")
 
 
@@ -80,6 +82,7 @@ def state():
         "sources": sources,
         "files": files,
         "questions": asked,
+        "way": os.getenv("FLOW", "form"),
         "types": {k: {"name": t[2], "parts": list(PARTS.get(k, {}))} for k, t in TYPES.items()},
     }
 
@@ -218,7 +221,9 @@ def ask(said: dict):
     with knowledge.system() as db:
         if ("domain", config.WORKSPACE["domain"]) not in store.installed(db):
             raise Problem("nothing is signed yet, so there are no words to ask with")
-    return answer(question, person(said.get("as")))
+    if said.get("way") not in (None, *WAYS):
+        raise Problem(f"there are only these ways to answer: {', '.join(WAYS)}")
+    return answer(question, person(said.get("as")), said.get("way"))
 
 
 # ---------- the page behind a value ----------

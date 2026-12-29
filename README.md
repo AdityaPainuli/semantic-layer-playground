@@ -73,6 +73,20 @@ If two bills fit equally well, the payment is not counted and the answer says so
 5. The same bill from two sources becomes one record. If they disagree, both values stay.
 6. Code applies the ontology's rules and checks that the data is enough. Only then it writes the answer, with the row or the spot on the page behind every value.
 
+### The other way: a query in words of the ontology
+
+A form has a slot for everything somebody thought of. A query has room for the rest. So there is a second way, and you can switch between the two on the page, or with `FLOW=query`:
+
+1. The model gets the ontology as if it were tables: a thing is a table, a word is a column, a link is an id. It writes one SELECT. It still sees no table of the client.
+2. Code reads the query as a tree. Anything that is not a word of the ontology is blocked, and so is every function that is not on a short list.
+3. Code looks up every name, and tells the model what is wrong: a value that does not exist, two things joined that have no link, a payment tied to an account without the signed rule, a row that is added twice, a number from nowhere, records that were called off, a condition that went missing because nothing fitted. The model writes it again, 4 times at most.
+4. The model may look at a result first. It hears "7 rows, 7 different texts", and never sees a row.
+5. The tables it used are filled the same way as for the form: through the signed mapping, from every source, with the approved rules and only what this person may see. They are temporary and gone after the question. The query runs on them with a role that can read nothing else.
+6. The question is read twice, with the ontology in another order. Only if both come to the same result, or a third one agrees with one of them, there is an answer. If not, the person is asked which reading they mean. If one reading finds that the data does not have it, there is no answer, whatever the other one says.
+7. The same checks as for the form decide if there is enough data. An empty cell is no answer, and a sum of nothing is only "none" if everything it could be was looked at. Code writes the answer, with the records behind every row.
+
+[sqlglot](https://github.com/tobymao/sqlglot) reads the query, so the checks work on its parts and not on its text.
+
 ## When it does not answer
 
 My first version answered with whatever it had. I took the PDFs away and asked my 68 questions again. 25 came back with a wrong answer, and nothing said so. Even with both sources there, "How much GST was on the October 2026 electricity bills?" got ₹2,707.00. That is the full amount of both bills. The ontology has no word for GST, so the model just dropped it.
@@ -238,7 +252,10 @@ uv run --group benchmark semlayer mlflow
 uv run --group benchmark semlayer benchmark
 uv run --group benchmark semlayer benchmark --without paper-bills
 WORKSPACE_FOLDER=insurance uv run --group benchmark semlayer benchmark --more-rows
+FLOW=query WORKSPACE_FOLDER=insurance uv run --group benchmark semlayer benchmark
 ```
+
+The last one asks with a query and not with a form. Put `LLM_REPLAY=off` in front to ask the model again, and not to replay what it said before.
 
 It opens on http://127.0.0.1:5050. Set `MLFLOW_TRACKING_URI` in `.env` and the questions you ask on the page are kept there too, and so are the steps of connecting a source.
 
@@ -253,6 +270,7 @@ Tests: `uv run pytest`. They replay too, on databases of their own. With `--grou
 | `semlayer/packs` | the ontology, the mappings, signing |
 | `semlayer/readers` | reads a PDF page with its mapping, no model |
 | `semlayer/context` | from a question to an answer, or to the reason why there is none (`completeness.py`) |
+| `semlayer/query` | the other way: a query in words of the ontology, its guard (`guard.py`) and its checks (`checks.py`, `certain.py`) |
 | `semlayer/governance` | who may read what |
 | `data/make_data.py` | makes the bills, the client's database and the answer key |
 | `data/questions.json` | the questions about not having enough data |

@@ -65,6 +65,14 @@ def test_a_missed_answer_is_down_to_the_step_that_stopped_it():
     assert benchmark.did_its_part(known, no) == dict.fromkeys(STEPS, True) | {"compare the readings": False}
 
 
+def test_the_query_way_has_steps_of_its_own():
+    no = {"status": "not_enough", "stopped_at": "check", "rows": [], "request": {"query": "", "readings": 1}}
+    wrote = {"write the query": True, "check the query": True, "find the names": True}
+    assert benchmark.did_its_part({"total": "5"}, no) == wrote | {"check": False}
+    no |= {"stopped_at": None, "request": {"query": "", "readings": 2}}
+    assert benchmark.did_its_part({"refuse": ""}, no) == wrote | {"check": True, "compare the readings": True}
+
+
 def test_an_answer_that_breaks_counts_as_wrong(monkeypatch):
     def fail(*_):
         raise RuntimeError("no such table")

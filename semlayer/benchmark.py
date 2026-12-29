@@ -43,6 +43,13 @@ STEPS = {  # the ones that can stop a question, in order, and their number in th
     "check": "5",
     "compare the readings": "6",
 }
+QUERY_STEPS = {  # the same for the other way, a query in words of the ontology
+    "write the query": "1",
+    "check the query": "2",
+    "find the names": "4",
+    "check": "5",
+    "compare the readings": "6",
+}
 
 
 def screen():
@@ -76,6 +83,10 @@ def did_its_part(known, out):
     if how == "wrong answer":
         return {}
     request = out.get("request") or {}
+    if "query" in request:
+        reached = [step for step in QUERY_STEPS if step != "compare the readings" or request.get("readings", 1) > 1]
+        reached = reached[: reached.index(last) + 1] if last in reached else reached
+        return {step: how != "missed" or step != last for step in reached}
     only_with = {"pick words for a table": "table", "second look at the table": "table", "compare the readings": "readings"}
     reached = [step for step in STEPS if step not in only_with or only_with[step] in request]
     reached = reached[: reached.index(last) + 1] if last else reached
@@ -93,7 +104,7 @@ def checks():
 
     def each_step(outputs, expectations):
         done = did_its_part(expectations, outputs).items()
-        return [Feedback(name=f"step {STEPS[step]}: {step}", value=ok) for step, ok in done]
+        return [Feedback(name=f"step {(STEPS | QUERY_STEPS)[step]}: {step}", value=ok) for step, ok in done]
 
     return [
         scorer(name="correct")(lambda outputs, expectations: evaluate.right(expectations, outputs)),
@@ -156,7 +167,9 @@ def main(gone=None, more=False):
         changed, name = evaluate.without(gone), f"without {gone}"
     elif more:
         changed, name = evaluate.more_rows(), "with many more rows"
-    if os.getenv("TABLES") == "off":
+    if os.getenv("FLOW") == "query":
+        name += ", with a query in words of the ontology"
+    elif os.getenv("TABLES") == "off":
         name += ", one request for each question"
     with changed:
         counts = benchmark(evaluate.with_known(evaluate.wordings()), name)

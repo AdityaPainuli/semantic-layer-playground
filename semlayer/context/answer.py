@@ -51,11 +51,13 @@ def person(name):
 
 
 @steps.question
-def answer(question, actor=ADMIN):
+def answer(question, actor=ADMIN, way=None):
     """The whole way, from the question to the answer. Everything it used is in the result."""
     with system() as db:
         packs = store.installed(db)
     domain, today = Domain(packs[("domain", config.WORKSPACE["domain"])]), config.today()
+    if (way or os.getenv("FLOW", "form")) == "query":
+        return kept(question, actor, packs, by_query(question, domain, packs, actor, today))
     out, lacks = one_request(question, domain, packs, actor, today)
     if not out:
         both, tries = twice.agreed(
@@ -65,6 +67,18 @@ def answer(question, actor=ADMIN):
         out = both or unlike(tries)
         out["notes"] += less_sure(both, tries)
         out["request"] |= {"one_request_lacks": lacks, "readings": len(tries)}
+    return kept(question, actor, packs, out)
+
+
+def by_query(question, domain, packs, actor, today):
+    """The other way to answer: the model writes a query in words of the ontology. See semlayer/query."""
+    from semlayer.query import flow
+
+    return flow.answer(question, domain, packs, actor, today)
+
+
+def kept(question, actor, packs, out):
+    """The answer with everything it leaned on, and a receipt for it."""
     out = {"question": question, "actor": actor} | out
     out["packs"] = {f"{kind} {id}@{p['version']}": fingerprint(p) for (kind, id), p in packs.items()}
     receipts.decision(out)

@@ -1,0 +1,35 @@
+{
+ "job": "query",
+ "think": false,
+ "seconds": 22.9,
+ "tokens_in": 1658,
+ "tokens": 608,
+ "prompt": "You answer questions about a company with a PostgreSQL query. This is all there is, as tables:\n\nclaim: A single insurance claim filed against an insurable object.\n  id (bigint): stands for this claim here, only to join with\n  open_date (date): The day the claim was opened; together with the close date it shows the span the claim was being handled.\n  close_date (date): The day the claim was closed; together with the open date it shows the span the claim was being handled.\n  claim_number (text): The company's own reference number for this claim.\n  catastrophe_id (bigint -> catastrophe.id): \n\npol\n\n[3,098 characters are left out here]\n\n reserve.\n  id (bigint): stands for this expense reserve here, only to join with\n  claim_amount_id (bigint -> claim_amount.id): \n\npolicy_coverage: A specific coverage line within a policy for an insurable object during a period.\n  id (bigint): stands for this policy coverage here, only to join with\n  row_number (text): Internal number for this coverage line; it carries no business meaning.\n  coverage_period_start (date): the first day. The dates the coverage is in force, from the day it starts to the day it ends.\n  coverage_period_end (date): the last day. The dates the coverage is in force, from the day it starts to the day it ends.\n  policy_id (bigint -> policy.id): \n\nToday is 2020-06-30. Use that day, not the clock of the database. So this year is 2020 and last year is 2019. This month began on 2020-06-01, and last month is 2020-05-01 to 2020-05-31.\n\nQuestion: What is the loss ratio, number of claims, total loss by policy number and premium where total loss is the sum of loss payment, loss reserve, expense payment, expense reserve amount and loss ratio is total loss divided by premium?\n\nWrite one PostgreSQL query whose result is the answer.\n- Show the number and the name of each thing that has a row, and every value the person asks for. A percentage is a number from 0 to 100. Do not round, code does.\n- How long something took is the later day minus the earlier one, without adding a day.\n- If it asks for one number, give one row with that number, and no list of what it is made of. Give several rows only if it asks for a list, or for a number for each of something.\n- One row for each thing it asks about. Do not repeat a thing only to show details that nobody asked for.\n- Compare names with = and write them as the question does. Code finds out how they are really written, and it says so if there is none like that.\n- Use only numbers from the question or from the tables. Never estimate one.\n- Join things only by their ids, along the arrows.\n- If there can be several rows of one thing, add each list up on its own before you join it with another one.\n- If no column holds what the question needs, say what is missing instead and write no query. Another column that is only near it is no answer. If it asks for two things and only one of them has a column, that is missing too.\n- You see the columns and not what is in them. So never say that a name or a record is missing. Write the query and it will show.\n- You can look at the result of a query before you decide. You hear how many rows it has and what kind of values, not the rows. Most questions do not need that.\n\nReply with one of these:\n- \"answer\": the query (sql), one sentence that says what it answers and how you understood the question (why), the columns that tell its rows apart (row_is, empty if there is one row), and for every value the question asks for the words it uses for it and your column (shows)\n- \"look\": a query to look at first (sql)\n- \"cannot\": what the data does not have, in one sentence",
+ "reply": {
+  "answer": {
+   "why": "The question asks for loss ratio, number of claims, total loss (sum of loss payment + loss reserve + expense payment + expense reserve), and premium, grouped by policy number. I join claims to claim_amounts, then to each payment/reserve type table to count and sum them. Premiums are joined from the policy side. The loss ratio is total loss divided by premium expressed as a percentage (0-100).",
+   "sql": "SELECT\n  p.policy_number,\n  COUNT(DISTINCT c.id) AS number_of_claims,\n  COALESCE(SUM(lp.claim_amount_id IS NOT NULL)::numeric * la.claim_amount, 0)\n    + COALESCE(SUM(lr.claim_amount_id IS NOT NULL)::numeric * la.claim_amount, 0)\n    + COALESCE(SUM(ep.claim_amount_id IS NOT NULL)::numeric * la.claim_amount, 0)\n    + COALESCE(SUM(er.claim_amount_id IS NOT NULL)::numeric * la.claim_amount, 0) AS total_loss,\n  prem.total_premium AS premium,\n  CASE WHEN prem.total_premium > 0 THEN\n    (COALESCE(SUM(lp.claim_amount_id IS NOT NULL)::numeric * la.claim_amount, 0)\n    + COALESCE(SUM(lr.claim_amount_id IS NOT NULL)::numeric * la.claim_amount, 0)\n    + COALESCE(SUM(ep.claim_amount_id IS NOT NULL)::numeric * la.claim_amount, 0)\n    + COALESCE(SUM(er.claim_amount_id IS NOT NULL)::numeric * la.claim_amount, 0))\n    / prem.total_premium * 100\n  END AS loss_ratio\nFROM policy p\nJOIN claim c ON c.catastrophe_id IS NOT NULL\nJOIN claim_amount la ON la.claim_id = c.id\nLEFT JOIN loss_payment lp ON lp.claim_amount_id = la.id\nLEFT JOIN loss_reserve lr ON lr.claim_amount_id = la.id\nLEFT JOIN expense_payment ep ON ep.claim_amount_id = la.id\nLEFT JOIN expense_reserve er ON er.claim_amount_id = la.id\nJOIN LATERAL (\n  SELECT SUM(pa.amount) AS total_premium\n  FROM premium pr\n  JOIN policy_amount pa ON pa.id = pr.premium_id\n  WHERE pa.policy_id = p.id\n) prem ON TRUE\nGROUP BY p.policy_number, prem.total_premium",
+   "row_is": [
+    "policy_number"
+   ],
+   "shows": [
+    {
+     "words": "number of claims",
+     "column": "number_of_claims"
+    },
+    {
+     "words": "total loss",
+     "column": "total_loss"
+    },
+    {
+     "words": "premium",
+     "column": "premium"
+    },
+    {
+     "words": "loss ratio",
+     "column": "loss_ratio"
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,51 @@
+{
+ "job": "query",
+ "think": false,
+ "seconds": 20.3,
+ "tokens_in": 2143,
+ "tokens": 573,
+ "prompt": "You answer questions about a company with a PostgreSQL query. This is all there is, as tables:\n\nclaim: A single insurance claim filed against an insurable object.\n  id (bigint): stands for this claim here, only to join with\n  open_date (date): The day the claim was opened; together with the close date it shows the span the claim was being handled.\n  close_date (date): The day the claim was closed; together with the open date it shows the span the claim was being handled.\n  claim_number (text): The company's own reference number for this claim.\n  catastrophe_id (bigint -> catastrophe.id): \n\npol\n\n[4,642 characters are left out here]\n\nr each thing it asks about. Do not repeat a thing only to show details that nobody asked for.\n- Compare names with = and write them as the question does. Code finds out how they are really written, and it says so if there is none like that.\n- Use only numbers from the question or from the tables. Never estimate one.\n- Join things only by their ids, along the arrows.\n- If there can be several rows of one thing, add each list up on its own before you join it with another one.\n- If no column holds what the question needs, say what is missing instead and write no query. Another column that is only near it is no answer. If it asks for two things and only one of them has a column, that is missing too.\n- You see the columns and not what is in them. So never say that a name or a record is missing. Write the query and it will show.\n- You can look at the result of a query before you decide. You hear how many rows it has and what kind of values, not the rows. Most questions do not need that.\n\nReply with one of these:\n- \"answer\": the query (sql), one sentence that says what it answers and how you understood the question (why), the columns that tell its rows apart (row_is, empty if there is one row), and for every value the question asks for the words it uses for it and your column (shows)\n- \"look\": a query to look at first (sql)\n- \"cannot\": what the data does not have, in one sentence\n\nYou looked at:\nSELECT\n  c.claim_number,\n  p.policy_number,\n  ar.party_id AS policy_holder,\n  SUM(CASE WHEN lp.id IS NOT NULL THEN ca.claim_amount END) AS loss_payment,\n  SUM(CASE WHEN lr.id IS NOT NULL THEN ca.claim_amount END) AS loss_reserve,\n  SUM(CASE WHEN ep.id IS NOT NULL THEN ca.claim_amount END) AS expense_payment,\n  SUM(CASE WHEN er.id IS NOT NULL THEN ca.claim_amount END) AS expense_reserve,\n  SUM(pa.amount) AS premium_amount\nFROM claim c\nJOIN claim_amount ca ON ca.claim_id = c.id\nLEFT JOIN loss_payment lp ON lp.claim_amount_id = ca.id\nLEFT JOIN loss_reserve lr ON lr.claim_amount_id = ca.id\nLEFT JOIN expense_payment ep ON ep.claim_amount_id = ca.id\nLEFT JOIN expense_reserve er ON er.claim_amount_id = ca.id\nLEFT JOIN claim_coverage cc ON cc.claim_id = c.id\nLEFT JOIN policy_coverage pc ON pc.id = cc.policy_coverage_detail_identifier_id\nLEFT JOIN policy p ON p.id = pc.policy_id\nLEFT JOIN agreement_role ar ON ar.agreement_id = p.id AND ar.party_role = 'policy holder'\nLEFT JOIN policy_amount pa ON pa.policy_id = p.id AND pa.amount_type = 'Year'\nLEFT JOIN premium pr ON pr.premium_id = pa.id\nGROUP BY c.claim_number, p.policy_number, ar.party_id\nORDER BY c.claim_number\nIts result:\n2 rows\n  claim_number: 2 different texts\n  policy_number: 1 different texts\n  policy_holder: 1 different texts\n  loss_payment: 2 different values, 6000.00 to 11500.00\n  loss_reserve: 2 different values, 5000.00 to 10500.00\n  expense_payment: 2 different values, 6500.00 to 12000.00\n  expense_reserve: 2 different values, 5500.00 to 11000.00\n  premium_amount: 1 different values, 344000.00 to 344000.00",
+ "reply": {
+  "answer": {
+   "why": "The question asks for loss payment, loss reserve, expense payment, and expense reserve amounts per claim, along with the claim number, corresponding policy number, policy holder, and premium amount paid. I join claims to their claim amounts, classify each amount by which designation table it links to (loss_payment, loss_reserve, expense_payment, expense_reserve), then join through claim_coverage to the policy to get the policy number, policy holder (from agreement_role), and premium amount (from policy_amount with amount_type='Year' joined to premium).",
+   "sql": "SELECT\n  c.claim_number,\n  p.policy_number,\n  ar.party_id AS policy_holder,\n  SUM(CASE WHEN lp.id IS NOT NULL THEN ca.claim_amount END) AS loss_payment,\n  SUM(CASE WHEN lr.id IS NOT NULL THEN ca.claim_amount END) AS loss_reserve,\n  SUM(CASE WHEN ep.id IS NOT NULL THEN ca.claim_amount END) AS expense_payment,\n  SUM(CASE WHEN er.id IS NOT NULL THEN ca.claim_amount END) AS expense_reserve,\n  SUM(pa.amount) AS premium_amount\nFROM claim c\nJOIN claim_amount ca ON ca.claim_id = c.id\nLEFT JOIN loss_payment lp ON lp.claim_amount_id = ca.id\nLEFT JOIN loss_reserve lr ON lr.claim_amount_id = ca.id\nLEFT JOIN expense_payment ep ON ep.claim_amount_id = ca.id\nLEFT JOIN expense_reserve er ON er.claim_amount_id = ca.id\nLEFT JOIN claim_coverage cc ON cc.claim_id = c.id\nLEFT JOIN policy_coverage pc ON pc.id = cc.policy_coverage_detail_identifier_id\nLEFT JOIN policy p ON p.id = pc.policy_id\nLEFT JOIN agreement_role ar ON ar.agreement_id = p.id AND ar.party_role = 'policy holder'\nLEFT JOIN policy_amount pa ON pa.policy_id = p.id AND pa.amount_type = 'Year'\nLEFT JOIN premium pr ON pr.premium_id = pa.id\nGROUP BY c.claim_number, p.policy_number, ar.party_id\nORDER BY c.claim_number",
+   "row_is": [
+    "claim_number"
+   ],
+   "shows": [
+    {
+     "words": "claim number",
+     "column": "claim_number"
+    },
+    {
+     "words": "policy number",
+     "column": "policy_number"
+    },
+    {
+     "words": "policy holder",
+     "column": "policy_holder"
+    },
+    {
+     "words": "loss payment",
+     "column": "loss_payment"
+    },
+    {
+     "words": "loss reserve",
+     "column": "loss_reserve"
+    },
+    {
+     "words": "expense payment",
+     "column": "expense_payment"
+    },
+    {
+     "words": "expense reserve",
+     "column": "expense_reserve"
+    },
+    {
+     "words": "premium amount paid",
+     "column": "premium_amount"
+    }
+   ]
+  }
+ }
+}

@@ -284,11 +284,13 @@ function ontology() {
 
 // ---------- 3 ask ----------
 
-let typed = "", as = "";
+let typed = "", as = "", way = "";
+const WAYS = { form: "with a form", query: "with a query" };
 function ask() {
-  return `<h1>${S.sources.length > 1 ? "Ask both sources at once" : "Ask"}</h1><p class="soft">The model turns your question into ontology words. Code finds them in each mapping, writes the queries and puts the results together. If anything the answer needs is missing or unsure, you hear what it is and get no answer.</p><!--note-->
+  return `<h1>${S.sources.length > 1 ? "Ask both sources at once" : "Ask"}</h1><p class="soft">The model turns your question into ontology words, in a form or in a query. Code finds them in each mapping, writes the queries and puts the results together. If anything the answer needs is missing or unsure, you hear what it is and get no answer.</p><!--note-->
     <form class="ask" data-form="ask"><input type="text" name="q" aria-label="Question" placeholder="${esc(S.questions[0]?.ask || "")}" value="${esc(typed)}">
       <select name="as" aria-label="Ask as"><option value="">as the admin</option>${S.workspace.members.map(p => `<option ${p === as ? "selected" : ""} value="${esc(p)}">as ${esc(p)}</option>`).join("")}</select>
+      <select name="way" aria-label="How the model answers">${Object.entries(WAYS).map(([k, v]) => `<option value="${k}" ${k === (way || S.way) ? "selected" : ""}>${v}</option>`).join("")}</select>
       <button class="main" data-do="none">Ask</button></form>
     ${!S.questions.length ? "" : `<details ${last ? "" : "open"} style="margin-top:12px"><summary>Questions to try</summary><div class="samples">${S.questions.map((q, i) => `<button data-do="sample" data-n="${i}" title="${esc(q.about)}">${esc(q.ask)}${q.as ? ` <span class="soft">as ${esc(q.as)}</span>` : ""}</button>`).join("")}</div></details>`}
     ${last ? result(last) : ""}`;
@@ -299,9 +301,10 @@ function result(a) {
   const refused = ["not_enough", "cannot"].includes(a.status), misread = "no, of something else";
   const left = (r.left_out || []).map(([part, why]) => why === misread ? `It says <b>${esc(part)}</b>, and the question may mean something else by that.` : `It leaves out <b>${esc(part)}</b>: ${esc(why)}.`).join("<br>");
   const filters = (r.filters || []).map(([w, t, v]) => `<b>${words(w)}</b> ${esc(t)} ${esc(Array.isArray(v) ? v.join(" to ") : v)}`).join("<br>") || "none";
-  const table = "table" in r, lacks = (r.one_request_lacks || []).map(x => `<b>${esc(x)}</b>`).join(", ");
+  const byQuery = "query" in r, table = "table" in r || byQuery, lacks = (r.one_request_lacks || []).map(x => `<b>${esc(x)}</b>`).join(", ");
   return `<section class="card" style="margin-top:22px"><p class="small soft">${esc(a.question)} <span>(${esc(a.actor.name)})</span></p>
-      <p class="answer">${esc(first)}${rest.length && !refused ? `\n<span class="rest">${esc(rest.join("\n"))}</span>` : ""}</p>
+      <p class="answer">${esc(first)}${rest.length && !refused && !a.options ? `\n<span class="rest">${esc(rest.join("\n"))}</span>` : ""}</p>
+      ${a.options ? `<div class="samples">${a.options.map((o, i) => `<button data-do="meant" data-n="${i}">${esc(o)}</button>`).join("")}</div>` : ""}
       ${refused ? `<ul class="why">${rest.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
       ${a.notes.map(n => `<div class="callout small">${esc(n)}</div>`).join("")}${a.gaps.map(n => `<div class="callout warn small">${esc(n)}</div>`).join("")}
       ${a.rows.length ? `${refused ? `<h3 style="margin-top:20px">Records in doubt</h3>` : ""}<div class="scroll"><table><thead><tr>${table ? "" : "<th>Record</th>"}${cols.map(c => `<th>${words(c.split(".").pop())}</th>`).join("")}<th>Found in</th><th>Linked to it</th></tr></thead><tbody>
@@ -309,8 +312,8 @@ function result(a) {
           <td>${x.from.map(place).join("<br>")}</td><td class="small">${[...x.linked.map(l => `${esc(l.says)} <span class="soft">(${esc(l.because)})</span>`), ...x.without.map(name => `no ${esc(name)} found`)].join("<br>")}</td></tr>`).join("")}</tbody></table></div>` : ""}</section>
     <section class="card"><h2 style="margin-bottom:16px">How it got there</h2><ol class="how">
       ${lacks ? `<li><h3>One request was not enough</h3><p>It has nothing for ${lacks}.</p></li>` : ""}
-      <li><h3>${table ? "The model said what one row is and which numbers stand in it" : "The model picked words"}</h3><p>${esc(r.why)}</p>${r.table ? `<pre>${esc(r.table)}</pre>` : ""}${r.about ? `<table><tr><td class="soft">About</td><td><b>${esc(r.about)}</b></td></tr><tr><td class="soft">Filters</td><td>${filters}</td></tr>
-        <tr><td class="soft">Give</td><td>${esc(r.give)}${r.measure ? ` of <b>${words(r.measure)}</b>` : ""}${r.show?.length ? `: ${r.show.map(w => `<b>${words(w)}</b>`).join(", ")}` : ""}${r.order_by ? `, ${esc(r.order)} by ${words(r.order_by)}${r.first ? `, first ${r.first}` : ""}` : ""}</td></tr></table>` : ""}</li>
+      ${byQuery ? wrote(r) : `<li><h3>${table ? "The model said what one row is and which numbers stand in it" : "The model picked words"}</h3><p>${esc(r.why)}</p>${r.table ? `<pre>${esc(r.table)}</pre>` : ""}${r.about ? `<table><tr><td class="soft">About</td><td><b>${esc(r.about)}</b></td></tr><tr><td class="soft">Filters</td><td>${filters}</td></tr>
+        <tr><td class="soft">Give</td><td>${esc(r.give)}${r.measure ? ` of <b>${words(r.measure)}</b>` : ""}${r.show?.length ? `: ${r.show.map(w => `<b>${words(w)}</b>`).join(", ")}` : ""}${r.order_by ? `, ${esc(r.order)} by ${words(r.order_by)}${r.first ? `, first ${r.first}` : ""}` : ""}</td></tr></table>` : ""}</li>`}
       ${r.about || r.table ? `<li><h3>The model looked at the question again</h3><p>${left || `The ${table ? "table" : "request"} holds all of it.`}</p></li>` : ""}
       ${r.readings > 1 ? `<li><h3>The question was read ${r.readings === 2 ? "twice" : "three times"}, each time in another order</h3><p>${a.stopped_at === "compare the readings" ? "Every reading came to another result, so none of them is the answer." : `${r.readings === 2 ? "Both readings" : "Two of the readings"} came to the same result. This is one of them.`}</p></li>` : ""}
       ${a.scope ? `<li><h3>Code checked access</h3><p>${esc(a.actor.name)} may read ${esc(a.scope)}.</p></li>` : ""}
@@ -321,6 +324,11 @@ function result(a) {
       ${a.rule ? `<li><h3>Code applied the rule "${words(a.rule.name).toLowerCase()}"</h3><p>It looked for the ${esc(a.rule.right)} behind each of ${a.rule.left_rows} ${esc(a.rule.left)} records:</p>
         <table>${[...Object.entries(a.rule.steps), ["nothing fits, or several fit equally well", a.rule.left_rows - Object.values(a.rule.steps).reduce((x, y) => x + y, 0)]].filter(([, n]) => n).map(([k, n]) => `<tr><td style="width:3em"><b>${n}</b></td><td>${esc(k)}</td></tr>`).join("")}</table></li>` : ""}
       <li><h3>${refused ? "Code found that this is not enough for an answer" : "Code checked that this is enough, and wrote the answer"}</h3><p class="soft">It depends on ${Object.keys(a.packs).map(esc).join(", ")}. A receipt with these versions is saved.</p></li></ol></section>`;
+}
+// The query, and everything code said about the ones before it.
+function wrote(r) {
+  const back = (r.sent_back || []).map(b => `<details><summary>${b.looked ? "It looked at a result first and heard only what kind of values are in it" : "Code sent this one back"}</summary><pre>${esc(b.sql)}</pre><p class="small">${esc(b.heard).replaceAll("\n", "<br>")}</p></details>`).join("");
+  return `<li><h3>The model wrote a query in words of the ontology</h3><p>${esc(r.why)}</p>${back}${r.query ? `<pre>${esc(r.query)}</pre><p class="small soft">Code checked every word, name, link and sum in it, and ran it on what the mappings found.</p>` : ""}</li>`;
 }
 async function paper(file) {
   const from = `/api/documents/${encodeURIComponent(file)}`, d = await api(from), box = $("#paper"), pc = (v, of) => `${(100 * v / of).toFixed(2)}%`;
@@ -333,7 +341,7 @@ async function paper(file) {
 
 // ---------- clicks ----------
 
-const question = (q, who) => { typed = q; as = who || ""; run("The model is picking words, then code reads the data...", async () => { last = await api("/api/ask", { question: q, as: who || null }); }); };
+const question = (q, who) => { typed = q; as = who || ""; run("The model is picking words, then code reads the data...", async () => { last = await api("/api/ask", { question: q, as: who || null, way: way || S.way }); }); };
 const done = async id => { delete gates[id]; await load(); };
 const actions = {
   none() {},
@@ -341,6 +349,7 @@ const actions = {
   paper: b => run("Opening the page...", () => paper(b.dataset.file)),
   show(b) { show[b.dataset.id] = b.dataset.mode; draw(); },
   open(b) { open[b.dataset.key] = !open[b.dataset.key]; draw(); },
+  meant(b) { question(`${last.question} (${last.options[b.dataset.n]})`, as); },
   sample(b) { const q = S.questions[b.dataset.n]; question(q.ask, q.as); },
   suggest: b => run("Reading the source, then asking the model. This takes a second from the recording, or about a minute and a half with a live model...", async () => { await api(`/api/sources/${b.dataset.id}/suggest`, {}); await done(b.dataset.id); }),
   simulate: b => run("The simulated admin is answering...", async () => { await api(`/api/sources/${b.dataset.id}/simulate`, {}); await done(b.dataset.id); }),
@@ -357,6 +366,7 @@ document.addEventListener("click", e => {
   if (b && b.type !== "submit" || b?.dataset.do !== "none" && b) actions[b.dataset.do](b);
 });
 document.addEventListener("submit", e => { e.preventDefault(); const f = new FormData(e.target); if (f.get("q").trim()) question(f.get("q").trim(), f.get("as")); });
+document.addEventListener("change", e => { if (e.target.name === "way") way = e.target.value; });
 async function go() { if (tab === "ontology") O = await api("/api/ontology"); draw(); }
 addEventListener("hashchange", () => { tab = location.hash.slice(1) || "connect"; go(); });
 load().then(go).catch(e => { $("#main").innerHTML = `<div class="callout bad">${esc(e.message)}</div>`; });

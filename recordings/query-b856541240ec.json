@@ -1,0 +1,23 @@
+{
+ "job": "query",
+ "think": false,
+ "seconds": 6.4,
+ "tokens_in": 1625,
+ "tokens": 123,
+ "prompt": "You answer questions about a company with a PostgreSQL query. This is all there is, as tables:\n\nclaim: A single insurance claim filed against an insurable object.\n  id (bigint): stands for this claim here, only to join with\n  open_date (date): The day the claim was opened; together with the close date it shows the span the claim was being handled.\n  close_date (date): The day the claim was closed; together with the open date it shows the span the claim was being handled.\n  claim_number (text): The company's own reference number for this claim.\n  catastrophe_id (bigint -> catastrophe.id): \n\npol\n\n[2,935 characters are left out here]\n\n: stands for this expense payment here, only to join with\n  claim_amount_id (bigint -> claim_amount.id): \n\nexpense_reserve: A claim amount designated as an expense reserve.\n  id (bigint): stands for this expense reserve here, only to join with\n  claim_amount_id (bigint -> claim_amount.id): \n\npolicy_coverage: A specific coverage line within a policy for an insurable object during a period.\n  id (bigint): stands for this policy coverage here, only to join with\n  row_number (text): Internal number for this coverage line; it carries no business meaning.\n  coverage_period_start (date): the first day. The dates the coverage is in force, from the day it starts to the day it ends.\n  coverage_period_end (date): the last day. The dates the coverage is in force, from the day it starts to the day it ends.\n  policy_id (bigint -> policy.id): \n\nToday is 2020-06-30. Use that day, not the clock of the database. So this year is 2020 and last year is 2019. This month began on 2020-06-01, and last month is 2020-05-01 to 2020-05-31.\n\nQuestion: What are the expense payment amount of all claims by claim number?\n\nWrite one PostgreSQL query whose result is the answer.\n- Show the number and the name of each thing that has a row, and every value the person asks for. A percentage is a number from 0 to 100. Do not round, code does.\n- How long something took is the later day minus the earlier one, without adding a day.\n- If it asks for one number, give one row with that number, and no list of what it is made of. Give several rows only if it asks for a list, or for a number for each of something.\n- One row for each thing it asks about. Do not repeat a thing only to show details that nobody asked for.\n- Compare names with = and write them as the question does. Code finds out how they are really written, and it says so if there is none like that.\n- Use only numbers from the question or from the tables. Never estimate one.\n- Join things only by their ids, along the arrows.\n- If there can be several rows of one thing, add each list up on its own before you join it with another one.\n- If no column holds what the question needs, say what is missing instead and write no query. Another column that is only near it is no answer. If it asks for two things and only one of them has a column, that is missing too.\n- You see the columns and not what is in them. So never say that a name or a record is missing. Write the query and it will show.\n- You can look at the result of a query before you decide. You hear how many rows it has and what kind of values, not the rows. Most questions do not need that.\n\nReply with one of these:\n- \"answer\": the query (sql), one sentence that says what it answers and how you understood the question (why), the columns that tell its rows apart (row_is, empty if there is one row), and for every value the question asks for the words it uses for it and your column (shows)\n- \"look\": a query to look at first (sql)\n- \"cannot\": what the data does not have, in one sentence",
+ "reply": {
+  "answer": {
+   "why": "The question asks for the expense payment amount for each claim, listed by claim number. I join claim to claim_amount, then to expense_payment to get only expense payment amounts, and show the claim_number and the amount.",
+   "sql": "SELECT c.claim_number, ca.claim_amount FROM claim c JOIN claim_amount ca ON ca.claim_id = c.id JOIN expense_payment ep ON ep.claim_amount_id = ca.id",
+   "row_is": [
+    "claim_number"
+   ],
+   "shows": [
+    {
+     "words": "expense payment amount",
+     "column": "claim_amount"
+    }
+   ]
+  }
+ }
+}

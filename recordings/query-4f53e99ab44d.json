@@ -1,0 +1,27 @@
+{
+ "job": "query",
+ "think": false,
+ "seconds": 10.7,
+ "tokens_in": 2070,
+ "tokens": 301,
+ "prompt": "You answer questions about a company with a PostgreSQL query. This is all there is, as tables:\n\nclaim: A single insurance claim filed against an insurable object.\n  id (bigint): stands for this claim here, only to join with\n  open_date (date): The day the claim was opened; together with the close date it shows the span the claim was being handled.\n  close_date (date): The day the claim was closed; together with the open date it shows the span the claim was being handled.\n  claim_number (text): The company's own reference number for this claim.\n  catastrophe_id (bigint -> catastrophe.id): \n\npol\n\n[4,655 characters are left out here]\n\n not repeat a thing only to show details that nobody asked for.\n- Compare names with = and write them as the question does. Code finds out how they are really written, and it says so if there is none like that.\n- Use only numbers from the question or from the tables. Never estimate one.\n- Join things only by their ids, along the arrows.\n- If there can be several rows of one thing, add each list up on its own before you join it with another one.\n- If no column holds what the question needs, say what is missing instead and write no query. Another column that is only near it is no answer. If it asks for two things and only one of them has a column, that is missing too.\n- You see the columns and not what is in them. So never say that a name or a record is missing. Write the query and it will show.\n- You can look at the result of a query before you decide. You hear how many rows it has and what kind of values, not the rows. Most questions do not need that.\n\nReply with one of these:\n- \"answer\": the query (sql), one sentence that says what it answers and how you understood the question (why), the columns that tell its rows apart (row_is, empty if there is one row), and for every value the question asks for the words it uses for it and your column (shows)\n- \"look\": a query to look at first (sql)\n- \"cannot\": what the data does not have, in one sentence\n\nYou wrote:\nSELECT p.policy_number, AVG(COALESCE(lp.claim_amount, 0) + COALESCE(lr.claim_amount, 0) + COALESCE(ep.claim_amount, 0) + COALESCE(er.claim_amount, 0)) AS average_loss FROM claim_amount ca JOIN claim c ON c.id = ca.claim_id JOIN claim_coverage cc ON cc.claim_id = c.id JOIN policy_coverage pc ON pc.id = cc.policy_coverage_detail_identifier_id JOIN policy p ON p.id = pc.policy_id LEFT JOIN loss_payment lp ON lp.claim_amount_id = ca.id LEFT JOIN loss_reserve lr ON lr.claim_amount_id = ca.id LEFT JOIN expense_payment ep ON ep.claim_amount_id = ca.id LEFT JOIN expense_reserve er ON er.claim_amount_id = ca.id GROUP BY p.policy_number\nCode checked it and says:\n- Unknown column: claim_amount Use only the tables and columns you were given.\nGive the full answer again.\n\nYou wrote:\nSELECT p.policy_number, AVG(claim_loss.total_loss) AS average_loss FROM policy p JOIN policy_coverage pc ON pc.policy_id = p.id JOIN claim_coverage cc ON cc.policy_coverage_detail_identifier_id = pc.id JOIN claim c ON c.id = cc.claim_id JOIN claim_amount ca ON ca.claim_id = c.id LEFT JOIN loss_payment lp ON lp.claim_amount_id = ca.id LEFT JOIN loss_reserve lr ON lr.claim_amount_id = ca.id LEFT JOIN expense_payment ep ON ep.claim_amount_id = ca.id LEFT JOIN expense_reserve er ON er.claim_amount_id = ca.id CROSS JOIN LATERAL (SELECT COALESCE(lp.claim_amount, 0) + COALESCE(lr.claim_amount, 0) + COALESCE(ep.claim_amount, 0) + COALESCE(er.claim_amount, 0) AS total_loss) claim_loss GROUP BY p.policy_number\nCode checked it and says:\n- Unknown column: claim_amount Use only the tables and columns you were given.\nGive the full answer again.",
+ "reply": {
+  "answer": {
+   "why": "The question asks for the average loss per policy (by policy_number), where loss = sum of loss payment + loss reserve + expense payment + expense reserve amounts. I compute the total loss per claim_amount row by summing the amounts from the four designation tables, then average those totals grouped by policy_number.",
+   "sql": "SELECT p.policy_number, AVG(sub.total_loss) AS average_loss FROM policy p JOIN policy_coverage pc ON pc.policy_id = p.id JOIN claim_coverage cc ON cc.policy_coverage_detail_identifier_id = pc.id JOIN claim c ON c.id = cc.claim_id JOIN claim_amount ca ON ca.claim_id = c.id LEFT JOIN loss_payment lp ON lp.claim_amount_id = ca.id LEFT JOIN loss_reserve lr ON lr.claim_amount_id = ca.id LEFT JOIN expense_payment ep ON ep.claim_amount_id = ca.id LEFT JOIN expense_reserve er ON er.claim_amount_id = ca.id CROSS JOIN LATERAL (SELECT COALESCE(lp.claim_amount, 0) + COALESCE(lr.claim_amount, 0) + COALESCE(ep.claim_amount, 0) + COALESCE(er.claim_amount, 0) AS total_loss) sub GROUP BY p.policy_number",
+   "row_is": [
+    "policy_number"
+   ],
+   "shows": [
+    {
+     "words": "policy number",
+     "column": "policy_number"
+    },
+    {
+     "words": "average loss",
+     "column": "average_loss"
+    }
+   ]
+  }
+ }
+}

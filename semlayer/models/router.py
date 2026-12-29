@@ -98,7 +98,7 @@ def send(prompt, schema, think):
     Returns the reply, the tokens out and the tokens in, those of a try that was cut off included."""
     client = OpenAI(base_url=os.environ["LLM_BASE_URL"], api_key=os.environ["LLM_API_KEY"], timeout=300, max_retries=0)
     warmth, tokens, tokens_in = 0, 0, 0
-    for wait in (5, 15, 30, None):
+    for wait in (5, 15, 30, 30, None):  # a limit for each minute is over after the last one
         try:
             stream = client.chat.completions.create(
                 model=os.environ["LLM_MODEL"],
