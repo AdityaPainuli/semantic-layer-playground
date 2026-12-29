@@ -7,6 +7,7 @@ Decisions point at the source (a column, a label), so a person can rename a word
 import itertools
 import re
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 
 from semlayer.connectors.database import TEXTS
 from semlayer.models.router import TEXT, ask, one_of, shape
@@ -24,7 +25,7 @@ def decision(id, stop, about, suggested, why="", proof="", ok=True, **more):
 def together(jobs):
     """Independent questions go out at the same time."""
     with ThreadPoolExecutor(4) as pool:
-        return list(pool.map(lambda job: job(), jobs))
+        return [t.result() for t in [pool.submit(copy_context().run, job) for job in jobs]]
 
 
 # ---------- a first source: the model drafts the ontology from the tables ----------
@@ -238,6 +239,7 @@ def class_text(domain, samples=None, filled=None):
             about = domain.field(end, field) if field not in domain.metrics else domain.metrics[field]
             values = f" One of: {', '.join(about['values'])}." if about.get("values") else ""
             empty = f" Filled on {filled[cls, word]}." if (cls, word) in (filled or {}) else ""
+            empty += f" Empty means: {about['empty']}." if about.get("empty") else ""
             lines.append(f"  {cls}.{word} ({kind}): {about.get('description', '')}{values}{empty}")
         lines += [f"  {cls}.{term} (yes or no): {t['definition']}" for term, t in domain.terms_of(cls).items()]
         out.append("\n".join(lines + ([f"  example: {samples[cls]}"] if samples and samples.get(cls) else [])))

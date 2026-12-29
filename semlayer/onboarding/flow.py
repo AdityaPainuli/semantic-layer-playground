@@ -5,8 +5,10 @@ The model helps at Name, Link and Compare. A person answers at Review. Code does
 
 import json
 import re
+from uuid import uuid4
 
 from semlayer import config
+from semlayer.audit.steps import connecting, note, step
 from semlayer.connectors import connect
 from semlayer.context.facts import World
 from semlayer.context.rules import needed, settle
@@ -14,7 +16,7 @@ from semlayer.context.sources import live, open_sources
 from semlayer.governance.policy import tighter
 from semlayer.knowledge import records
 from semlayer.onboarding import suggest
-from semlayer.onboarding.build import Problem, build, by_id, labels, mapping_from_labels, pick
+from semlayer.onboarding.build import Problem, build, by_id, labels, mapping_from_labels, pick, picks
 from semlayer.packs import mapping, store
 from semlayer.packs.domain import Domain
 from semlayer.packs.envelope import fingerprint, satisfied
@@ -24,6 +26,7 @@ from semlayer.values import TYPES, last4_sql, norm, parse, show, snake
 DAYS = (3, 7, 14, 30, 45, 60, 90, 180, 365)  # how far apart two dates may be
 
 
+@connecting("read the source")
 def start(name):
     """Connect and read: the tables and up to 1,000 rows each, or the pages and the labels printed on them."""
     connector, w = connect(name), config.WORKSPACE
@@ -34,20 +37,25 @@ def start(name):
         "engine": connector.engine,
         "trust": connector.trust,
     }
+    profile = connector.profile()
+    note(tables={t: a["rows"] for t, a in profile.get("tables", {}).items()}, layouts=len(profile.get("layouts", [])))
     return {
+        "id": str(uuid4()),
         "source": name,
         "connector": connector.connector,
         "about": about,
-        "profile": connector.profile(),
+        "profile": profile,
         "decisions": [],
         "answers": {},
         "by": {},
     }
 
 
+@connecting("suggest")
 def suggestions(record, installed, say=lambda text: None):
     """Name, Link and Compare. Fills record["decisions"]."""
     (from_tables if record["connector"] == "database" else from_labels)(record, installed, say)
+    note(suggestions=len(record["decisions"]), to_look_at=[d["about"] for d in record["decisions"] if not d["ok"]])
     return record
 
 
@@ -57,16 +65,22 @@ def suggestions(record, installed, say=lambda text: None):
 def from_tables(record, installed, say):
     connector, profile, locale = connect(record["source"]), record["profile"], record["about"]["locale"]
     say("Name: what is one row of each table, and what does each column say")
-    tables = suggest.name_tables(profile)
-    columns = suggest.name_columns(profile, tables, locale)
-    suggest.join_ends(connector, columns, locale)
-    suggest.demote_links(connector, profile, tables, columns)
-    suggest.own_words(columns)
-    record["decisions"] = [*tables, *columns]
+    with step("name"):
+        tables = suggest.name_tables(profile)
+        columns = suggest.name_columns(profile, tables, locale)
+        suggest.join_ends(connector, columns, locale)
+        suggest.demote_links(connector, profile, tables, columns)
+        suggest.own_words(columns)
+        record["decisions"] = [*tables, *columns]
+        note(found={d["about"]: d["suggested"] for d in record["decisions"]})
     say("Link: which column points where, what makes each thing unique, and links no column holds")
-    record["decisions"] += suggest.link_columns(profile, tables, columns)
-    record["decisions"] += keys(record, connector)
-    record["decisions"].append(rule(record, connector))
+    with step("link"):
+        links = suggest.link_columns(profile, tables, columns)
+        record["decisions"] += links
+        unique = keys(record, connector)
+        record["decisions"] += unique
+        record["decisions"].append(rule(record, connector))
+        note(found={d["about"]: [d["suggested"], d["proof"]] for d in [*links, *unique, record["decisions"][-1]]})
     say("Compare: this is the first source, there is nothing to compare it with")
     record["decisions"].append(
         suggest.decision(
@@ -296,8 +310,8 @@ def try_rule(record, fact, connector):
     lefts, rights = world.load(relation["from"], left_words), world.load(relation["to"], right_words)
     done, unclear = settle(world, relation, lefts, rights)
     steps = {}
-    for _, step in done.values():
-        steps[step] = steps.get(step, 0) + 1
+    for _, by in done.values():
+        steps[by] = steps.get(by, 0) + 1
     return {"rows": len(lefts), "steps": steps, "unclear": len(unclear), "none": len(lefts) - len(done) - len(unclear)}
 
 
@@ -307,17 +321,23 @@ def try_rule(record, fact, connector):
 def from_labels(record, installed, say):
     domain, locale = Domain(installed[("domain", record["about"]["domain"])]), record["about"]["locale"]
     say("Name: what is one document, and which word does each printed label mean")
-    document = suggest.document_class(domain, record["profile"])
-    record["decisions"] = [document]
+    with step("name"):
+        document = suggest.document_class(domain, record["profile"])
+        record["decisions"] = [document]
+        if document["suggested"]:
+            record["decisions"] += suggest.name_labels(domain, record["profile"], document["suggested"], locale)
+        note(found={d["about"]: d["suggested"] for d in record["decisions"]})
     if not document["suggested"]:
         return
-    record["decisions"] += suggest.name_labels(domain, record["profile"], document["suggested"], locale)
     say("Link: the ontology already says how the things on one page belong together")
     say("Compare: other spellings of names we know, and documents the other source also has")
-    sources, _ = open_sources(domain, {k: v for k, v in installed.items() if k[1] != record["source"]})
-    record["decisions"] += names(record, domain, World(domain, sources), document["suggested"])
-    record["decisions"] += printed_key(record, domain, World(domain, sources), document["suggested"])
-    record["decisions"].append(overlap(record, installed, document["suggested"], sources))
+    with step("compare"):
+        sources, _ = open_sources(domain, {k: v for k, v in installed.items() if k[1] != record["source"]})
+        before = len(record["decisions"])
+        record["decisions"] += names(record, domain, World(domain, sources), document["suggested"])
+        record["decisions"] += printed_key(record, domain, World(domain, sources), document["suggested"])
+        record["decisions"].append(overlap(record, installed, document["suggested"], sources))
+        note(found={d["about"]: [d["suggested"], d["proof"]] for d in record["decisions"][before:]})
 
 
 def names(record, domain, world, root):
@@ -477,16 +497,51 @@ def overlap(record, installed, root, sources):
     )
 
 
+# ---------- Review ----------
+
+
+def follow_ups(record):
+    """What the answers so far open up. A column that a person made a link has to say where it points. And one the model
+    had no word for, such as a row number, can be the key once a person gave it a word."""
+    tables = record["profile"].get("tables", {})
+    had, now = (picks(record, "column", final) for final in (False, True))
+    kept, new = {t for t, v in picks(record, "table").items() if v}, []
+    for at in [at for at, v in now.items() if v["role"] == "link" != had[at]["role"] and at.split(".")[0] in kept]:
+        found = {to: n for to, n in connect(record["source"]).link_candidates(at, tables).items() if to.split(".")[0] in kept}
+        full = [to for to, n in found.items() if n.split(" of ")[0] == n.split(" of ")[1]]
+        proof = f"every value is in {', '.join(full)}" if full else "no table holds every value"
+        new.append(suggest.decision(f"link:{at}", "link", at, None, "you made it a link", proof, False, options=full, added=True))
+    others = [d for d in record["decisions"] if not d.get("added")]
+    first_key = next((n for n, d in enumerate(others) if d["id"].startswith("key:")), len(others))
+    record["decisions"] = [*others[:first_key], *new, *others[first_key:]]
+    given = [at for at, v in now.items() if v.get("word") and not had[at].get("word") and one_each(tables, at)]
+    for d in others:
+        if d["id"].startswith("key:") and "table" in d:
+            more = [[now[at]["word"]] for at in given if at.split(".")[0] == d["table"]]
+            d["options"] = d.setdefault("drafted", d["options"]) + more
+
+
+def one_each(tables, at):
+    """Is this column different on every row that was looked at?"""
+    table, column = at.split(".")
+    seen = tables[table]["columns"][column]
+    return seen["different"] == seen["filled"] == tables[table]["looked_at"]
+
+
 # ---------- Check ----------
 
 
+@connecting("check")
 def check(record, installed, owner=None):
     """The gates. Every one has to pass before anything can be signed. owner(file, values) gives the right values of a page."""
     out = []
 
     def gate(name, problems, passed):
         out.append({"gate": name, "ok": not problems, "says": "; ".join(problems[:4]) or passed})
+        note(gates=out, passed=all(g["ok"] for g in out))
 
+    suggested = {d["id"]: d["suggested"] for d in record["decisions"]}
+    note(changed_by_a_person={k: [suggested[k], v] for k, v in record["answers"].items() if k in suggested and suggested[k] != v})
     open_ones = [d["about"] for d in record["decisions"] if d["id"] not in record["answers"]]
     try:
         packs = build(record, installed)
@@ -611,6 +666,7 @@ def trial(record, domain, pack, owner):
 # ---------- Sign ----------
 
 
+@connecting("sign")
 def sign(db, record, packs, signer):
     """Sign the packs together with the record they came from, start using them, and read what is new."""
     record = without_samples(record)
@@ -630,6 +686,7 @@ def sign(db, record, packs, signer):
         if kind == "document_model" and connect(id).mode == "on_change":
             out += records.read_documents(db, connect(id), pack["body"], fingerprint(pack), domain)
     db.commit()
+    note(packs=[f"{p['kind']} {p['id']}@{p['version']}" for p in packs], signed_by=signer, files=out)
     return out
 
 

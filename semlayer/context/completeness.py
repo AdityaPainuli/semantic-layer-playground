@@ -334,6 +334,16 @@ def leftovers(world, cls, scope, placed, filters, may_see):
 # ---------- none ----------
 
 
+def only_live(world, cls):
+    """Do these records come from nothing but databases? Then those that are not there do not exist. Not if the ontology
+    knows documents that hold such records as well: there may be one that nobody has read."""
+    domain, sources = world.domain, [s for s in world.sources if any(r["class"] == cls for r in s.m["records"].values())]
+    on_paper = [kind["class"] for kind in domain.pack["body"].get("document_kinds", {}).values()]
+    for kind in on_paper:  # and what it is linked to stands on the same page
+        on_paper += [to for to in domain.refs(kind).values() if to not in on_paper]
+    return world.whole and bool(sources) and all(s.live for s in sources) and cls not in on_paper
+
+
 def none_for_sure(world, cls, subject, state, rule):
     """Nothing passed. "None" is an answer only if the records it was looked for in are here: how it was made sure, or None.
 
@@ -349,9 +359,16 @@ def none_for_sure(world, cls, subject, state, rule):
             if seen
             else None
         )
+    times = [f for f in subject if domain.type_of(cls, f[0]) == "date"]
+    if only_live(world, cls) and not any(domain.type_of(cls, f[0]) == "period" for f in subject):
+        here = world.load(cls, [w for w, *_ in times], [], rule)  # it is all there, only not from before its first day
+        begins = [
+            (span(op, value)[0], min((d for r in here if (d := world.value(cls, r, w))), default=None)) for w, op, value in times
+        ]
+        sure = here and all(begin is None or day and day <= begin for begin, day in begins)
+        return f"All {some(cls, here)} were checked." if sure else None
     if key:
         return None
-    times = [f for f in subject if domain.type_of(cls, f[0]) == "date"]
     apart = [f for f in subject if f not in times]
     if all(world.load(cls, [], [f], rule) for f in apart) and world.load(cls, [], [], rule):
         return f"The {plural(cls, 2)} here were all checked."

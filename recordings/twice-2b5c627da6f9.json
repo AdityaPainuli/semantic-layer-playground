@@ -1,0 +1,11 @@
+{
+ "job": "twice",
+ "think": false,
+ "seconds": 2.1,
+ "tokens": 33,
+ "prompt": "Someone asks: Return agents and the policies they have sold that have had a claim and the corresponding loss payment amount by agent id, policy number and claim number\n\nThey will get this: a list of the AgreementRole records that pass every filter, each with its party_id, agreement.policy_number, agreement.policy_period, party_role, and the sum of each number.\n  only where AgreementRole.party_role is agent\n\nFor each part of the question below: is it in what they get? A list and what it adds up to are both in it when it says so.",
+ "reply": {
+  "policies they have sold that have had a claim": "no",
+  "the corresponding loss payment amount": "no"
+ }
+}

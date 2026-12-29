@@ -25,12 +25,19 @@ def test_personal_data_only_goes_to_a_model_that_may_see_it(signed, monkeypatch)
 def test_a_reply_is_recorded_and_given_again(signed, monkeypatch, tmp_path):
     monkeypatch.setattr(router.config, "RECORDINGS", tmp_path)
     monkeypatch.setenv("LLM_API_KEY", "x")
-    monkeypatch.setattr(router, "send", lambda *a: ('{"a": "yes"}', 5))
+    monkeypatch.setattr(router, "send", lambda *a: ('{"a": "yes"}', 5, 90))
     assert router.ask(*QUESTION) == {"a": "yes"}
     monkeypatch.setattr(router, "send", lambda *a: pytest.fail("it was sent again"))
     assert router.ask(*QUESTION) == {"a": "yes"}
     (saved,) = tmp_path.iterdir()
-    assert set(json.loads(saved.read_text())) == {"job", "think", "seconds", "tokens", "prompt", "reply"}
+    assert set(json.loads(saved.read_text())) == {*("job", "model", "think", "seconds", "tokens_in", "tokens", "prompt", "reply")}
+
+
+def test_a_long_prompt_is_kept_with_its_two_ends():
+    """The middle is the same for every question. The reply is found by all of the prompt."""
+    kept = router.shortened("a" * 5000 + "b" * 20000)
+    assert kept.startswith("a" * 600 + "\n") and kept.endswith("\n" + "b" * 3000) and "21,400 characters" in kept
+    assert router.shortened("a" * 4000) == "a" * 4000
 
 
 def test_a_reply_that_runs_on_is_asked_again(monkeypatch):
@@ -48,12 +55,12 @@ def test_a_reply_that_runs_on_is_asked_again(monkeypatch):
             text, end = ("{", "length") if len(asked) == 1 else ("{}", "stop")
             return [
                 N(usage=None, choices=[N(delta=N(content=text), finish_reason=end)]),
-                N(usage=N(completion_tokens=2), choices=[]),
+                N(usage=N(completion_tokens=2, prompt_tokens=30), choices=[]),
             ]
 
     monkeypatch.setenv("LLM_BASE_URL", "http://localhost")
     monkeypatch.setenv("LLM_API_KEY", "x")
     monkeypatch.setenv("LLM_MODEL", "x")
     monkeypatch.setattr(router, "OpenAI", Server)
-    assert router.send("q", {}, False) == ("{}", 2)
+    assert router.send("q", {}, False) == ("{}", 4, 60)  # the try that was cut off was paid for as well
     assert asked == [0, 0.3]

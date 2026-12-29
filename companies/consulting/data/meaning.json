@@ -1,0 +1,182 @@
+{
+  "company": "Moran Fitzgerald, an engineering consultancy in Cork with some thirty people who design, check and inspect buildings, water works, energy systems and foundations for clients in Ireland and nearby countries",
+  "today": "2026-05-20",
+  "currency": "EUR",
+  "tables": {
+    "department": {
+      "one_row_is": "one department of the company",
+      "told_apart_by": ["name"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "code": {"kind": "text", "meaning": "The three letters used as a short name for the department."},
+        "name": {"kind": "text", "meaning": "The full name of the department."},
+        "head_id": {"kind": "link", "meaning": "The employee who leads the department.", "empty_means": "the department has no head at the moment, the post is vacant"}
+      }
+    },
+    "employee": {
+      "one_row_is": "one person who works for the company, has worked for it, or has signed and will start later",
+      "told_apart_by": ["staff_no"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "staff_no": {"kind": "text", "meaning": "The number a person gets when joining the company. It is never given to anybody else."},
+        "full_name": {"kind": "person name", "meaning": "First and last name. Two people can have the same name."},
+        "job_title": {"kind": "text", "meaning": "The job the person has in the company."},
+        "department_id": {"kind": "link", "meaning": "The department the person belongs to.", "empty_means": "the person is a director and belongs to no department"},
+        "reports_to_id": {"kind": "link", "meaning": "The person's direct manager. For somebody who has left it is the last manager they had.", "empty_means": "there is no manager above this person, which is only true for the managing director"},
+        "office": {"kind": "fixed values", "meaning": "The office the person works from.", "values": {"Cork": "Cork", "Dublin": "Dublin", "Galway": "Galway"}},
+        "email": {"kind": "text", "meaning": "The e-mail address at work."},
+        "hired_on": {"kind": "date", "meaning": "The first day of work. It lies in the future for somebody who has signed but not started yet."},
+        "left_on": {"kind": "date", "meaning": "The last day of work. It lies in the future for somebody who has given notice but still works here.", "empty_means": "the person has not left and no last day is known"},
+        "weekly_hours": {"kind": "whole number", "meaning": "How many hours a week the person works according to the contract. Full time is 40."}
+      }
+    },
+    "client": {
+      "one_row_is": "one company or public body in our books: we work for it, have worked for it, or hope to",
+      "told_apart_by": ["client_no"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "client_no": {"kind": "text", "meaning": "The number of the client in our books."},
+        "name": {"kind": "text", "meaning": "The name of the client. Two different clients can have the same name, the city then tells which one is meant."},
+        "sector": {"kind": "fixed values", "meaning": "The kind of business the client is in.", "values": {"Construction": "Construction", "Energy and water": "Energy and water", "Health and education": "Health and education", "Industry": "Industry", "Property": "Property", "Public sector": "Public sector", "Transport": "Transport"}},
+        "city": {"kind": "text", "meaning": "The town where the client has its office."},
+        "country": {"kind": "fixed values", "meaning": "The country where the client has its office.", "values": {"IE": "Ireland", "BE": "Belgium", "NL": "Netherlands", "DE": "Germany"}},
+        "account_manager_id": {"kind": "link", "meaning": "The colleague who looks after the client and keeps in touch about new work.", "empty_means": "the client has no account manager"},
+        "payment_days": {"kind": "whole number", "meaning": "How many days the client has to pay an invoice, counted from the day we send it."},
+        "client_since": {"kind": "date", "meaning": "The day the client was entered in our books. The first project can be much later, or there may never have been one."}
+      }
+    },
+    "contact": {
+      "one_row_is": "one person we deal with at a client",
+      "told_apart_by": ["client_id", "full_name"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "client_id": {"kind": "link", "meaning": "The client the person works for."},
+        "full_name": {"kind": "person name", "meaning": "First and last name. People at different clients can have the same name."},
+        "job_title": {"kind": "text", "meaning": "The job the person has at the client."},
+        "email": {"kind": "text", "meaning": "The e-mail address of the person at the client."},
+        "phone": {"kind": "text", "meaning": "The phone number of the person at the client."},
+        "is_main": {"kind": "yes or no", "meaning": "Yes for the person we turn to first at this client. A client has one main contact or none."}
+      }
+    },
+    "proposal": {
+      "one_row_is": "one offer to a client for a piece of work",
+      "told_apart_by": ["proposal_no"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "proposal_no": {"kind": "text", "meaning": "The number printed on the offer."},
+        "client_id": {"kind": "link", "meaning": "The client the offer is meant for."},
+        "title": {"kind": "text", "meaning": "What the offer is about. When it is won, the project gets the same name."},
+        "prepared_by_id": {"kind": "link", "meaning": "The employee who wrote the offer."},
+        "amount": {"kind": "money", "meaning": "The price we ask, without VAT. For work by the hour it is an estimate."},
+        "status": {"kind": "fixed values", "meaning": "Where the offer stands.", "values": {"D": "draft, not sent to the client yet", "S": "sent, we are waiting for the client's answer", "W": "won, the client said yes", "L": "lost, the client said no", "X": "withdrawn by us before the client decided"}},
+        "sent_on": {"kind": "date", "meaning": "The day the offer was sent to the client.", "empty_means": "it has not been sent yet"},
+        "decided_on": {"kind": "date", "meaning": "The day the client said yes or no.", "empty_means": "the client has not said yes or no"}
+      }
+    },
+    "project": {
+      "one_row_is": "one piece of work, either for a client or for the company itself",
+      "told_apart_by": ["project_no"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "project_no": {"kind": "text", "meaning": "The number of the project. It begins with the year."},
+        "name": {"kind": "text", "meaning": "What the project is called. Projects for different clients can have the same name."},
+        "client_id": {"kind": "link", "meaning": "The client the work is done for.", "empty_means": "it is internal work, there is no client"},
+        "proposal_id": {"kind": "link", "meaning": "The offer the project came from.", "empty_means": "there was no offer, the work was agreed without one or is internal"},
+        "department_id": {"kind": "link", "meaning": "The department that leads the project. People from other departments can work on it as well."},
+        "manager_id": {"kind": "link", "meaning": "The project manager, the employee who is responsible for the project.", "empty_means": "no project manager has been named yet"},
+        "billing": {"kind": "fixed values", "meaning": "How the client pays for the work.", "values": {"TM": "by the hour: the client pays for the hours worked", "FF": "fixed fee: the client pays one agreed amount, no matter how many hours it takes", "NB": "not billed: internal work"}},
+        "status": {"kind": "fixed values", "meaning": "Where the project stands.", "values": {"P": "planned, the work has not started", "A": "running, the work is going on", "H": "on hold, the work has been stopped for now", "F": "finished", "C": "cancelled, stopped for good before it was finished"}},
+        "start_date": {"kind": "date", "meaning": "The first day of the project. For a planned project it is the day the work should start.", "empty_means": "no start has been planned yet"},
+        "planned_end": {"kind": "date", "meaning": "The day the project should be finished according to the plan.", "empty_means": "no end has been planned"},
+        "end_date": {"kind": "date", "meaning": "The day the project was really finished or cancelled.", "empty_means": "it has not ended yet"},
+        "budget_hours": {"kind": "whole number", "meaning": "How many hours the project may take in total. All hours written on the project count, billable or not.", "empty_means": "no budget of hours has been set"},
+        "fixed_fee": {"kind": "money", "meaning": "The amount agreed with the client for the whole project, without VAT. Expenses are charged on top of it.", "empty_means": "there is no fixed fee, the project is billed by the hour or not at all"}
+      }
+    },
+    "assignment": {
+      "one_row_is": "one employee put on one project in one role, from one day until another",
+      "told_apart_by": ["project_id", "employee_id", "start_date"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "project_id": {"kind": "link", "meaning": "The project the employee is put on."},
+        "employee_id": {"kind": "link", "meaning": "The employee who is put on the project."},
+        "role": {"kind": "fixed values", "meaning": "What the employee does on the project. The lead runs the daily work and is not always the project manager. A member is somebody who takes part in internal work.", "values": {"lead": "lead", "engineer": "engineer", "technician": "technician", "specialist": "specialist", "checker": "checker", "site inspector": "site inspector", "member": "member"}},
+        "hourly_rate": {"kind": "money", "meaning": "The price of one hour of this employee on this project, without VAT, for work done during the assignment. On projects billed by the hour it is what the client pays. On fixed fee projects we only use it for our own planning.", "empty_means": "the hours have no price, because it is internal work"},
+        "planned_hours": {"kind": "whole number", "meaning": "How many hours the employee is expected to need during the assignment.", "empty_means": "no number of hours has been planned"},
+        "start_date": {"kind": "date", "meaning": "The first day of the assignment. An employee can get a second assignment on the same project later on, for example with a new rate."},
+        "end_date": {"kind": "date", "meaning": "The last day of the assignment.", "empty_means": "the assignment goes on, no last day has been set"}
+      }
+    },
+    "time_entry": {
+      "one_row_is": "the hours one employee worked on one project on one day",
+      "told_apart_by": ["employee_id", "project_id", "work_date"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "employee_id": {"kind": "link", "meaning": "The employee who did the work."},
+        "project_id": {"kind": "link", "meaning": "The project the work was done for."},
+        "work_date": {"kind": "date", "meaning": "The day the work was done."},
+        "hours": {"kind": "number", "meaning": "How many hours were worked. Half an hour is 0.5."},
+        "activity": {"kind": "fixed values", "meaning": "The kind of work that was done.", "values": {"administration": "administration", "calculation": "calculation", "design": "design", "meeting": "meeting", "report": "report", "site visit": "site visit", "training": "training"}},
+        "is_billable": {"kind": "yes or no", "meaning": "Yes if the client pays for the hours, one by one or as part of a fixed fee. No for internal work and for hours we do not charge, such as putting our own mistakes right."},
+        "remark": {"kind": "text", "meaning": "A note from the employee about the work.", "empty_means": "there is no note"},
+        "invoice_line_id": {"kind": "link", "meaning": "The invoice line on which the hours were charged. Only hours on projects billed by the hour are ever put on an invoice.", "empty_means": "the hours are not on an invoice"}
+      }
+    },
+    "expense": {
+      "one_row_is": "one expense claim: money an employee spent for work and asks back",
+      "told_apart_by": ["claim_no"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "claim_no": {"kind": "text", "meaning": "The number of the claim."},
+        "employee_id": {"kind": "link", "meaning": "The employee who spent the money."},
+        "project_id": {"kind": "link", "meaning": "The project the money was spent for.", "empty_means": "it was not spent for a project"},
+        "category": {"kind": "fixed values", "meaning": "What the money was spent on. Mileage is the allowance for driving in one's own car.", "values": {"accommodation": "accommodation", "equipment": "equipment", "flights": "flights", "meals": "meals", "mileage": "mileage", "parking and tolls": "parking and tolls", "public transport": "public transport", "software": "software", "training": "training"}},
+        "description": {"kind": "text", "meaning": "What it was for, in the words of the employee."},
+        "amount": {"kind": "money", "meaning": "The amount the employee spent."},
+        "spent_on": {"kind": "date", "meaning": "The day the money was spent."},
+        "status": {"kind": "fixed values", "meaning": "Where the claim stands. Submitted: handed in, nobody has decided yet. Approved: accepted, but the employee has not had the money back yet. Paid: accepted, and the employee has had the money back. Rejected: turned down, the employee gets nothing back and the client is not charged.", "values": {"submitted": "submitted", "approved": "approved", "paid": "paid", "rejected": "rejected"}},
+        "paid_back_on": {"kind": "date", "meaning": "The day the employee got the money back.", "empty_means": "the money has not been paid back"},
+        "charge_client": {"kind": "yes or no", "meaning": "Yes if the client has to pay for it, on top of the hours or the fixed fee. No if it is at our own cost."},
+        "invoice_line_id": {"kind": "link", "meaning": "The invoice line on which the expense was charged to the client.", "empty_means": "it is not on an invoice"}
+      }
+    },
+    "invoice": {
+      "one_row_is": "one invoice to one client; what it comes to is the sum of its lines",
+      "told_apart_by": ["invoice_no"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "invoice_no": {"kind": "text", "meaning": "The number printed on the invoice."},
+        "client_id": {"kind": "link", "meaning": "The client who has to pay the invoice."},
+        "status": {"kind": "fixed values", "meaning": "Where the invoice stands.", "values": {"D": "draft, not sent to the client yet", "S": "sent, but nothing or only a part has been paid", "P": "paid in full", "C": "cancelled: it was sent by mistake and taken back, so it counts as if it had never been sent"}},
+        "issued_on": {"kind": "date", "meaning": "The day the invoice was sent to the client.", "empty_means": "it has not been sent yet"},
+        "due_on": {"kind": "date", "meaning": "The last day on which the client can pay without being late.", "empty_means": "it has not been sent yet, so nothing is due"}
+      }
+    },
+    "invoice_line": {
+      "one_row_is": "one line on an invoice",
+      "told_apart_by": ["invoice_id", "line_no"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "invoice_id": {"kind": "link", "meaning": "The invoice the line belongs to."},
+        "line_no": {"kind": "whole number", "meaning": "The place of the line on the invoice: 1 is the first line."},
+        "project_id": {"kind": "link", "meaning": "The project the line is charged for. One invoice can cover several projects of the same client."},
+        "line_type": {"kind": "fixed values", "meaning": "What is charged on the line: hours worked, a part of a fixed fee, expenses the client has to pay, or a correction that makes the invoice lower.", "values": {"hours": "hours", "fixed fee": "fixed fee", "expenses": "expenses", "correction": "correction"}},
+        "description": {"kind": "text", "meaning": "The text printed on the line."},
+        "quantity": {"kind": "number", "meaning": "How much is charged: the number of hours on a line for hours, 1 on every other line."},
+        "unit_price": {"kind": "money", "meaning": "The price for one, without VAT. Below zero on a correction."},
+        "amount": {"kind": "money", "meaning": "The quantity times the unit price, without VAT. Below zero on a correction."}
+      }
+    },
+    "payment": {
+      "one_row_is": "one amount we received from a client for one invoice; an invoice can be paid in parts",
+      "told_apart_by": ["bank_ref"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "invoice_id": {"kind": "link", "meaning": "The invoice the money was paid for."},
+        "received_on": {"kind": "date", "meaning": "The day the money reached our bank account."},
+        "amount": {"kind": "money", "meaning": "The amount received, with the VAT already taken off."},
+        "bank_ref": {"kind": "text", "meaning": "The reference of the payment on our bank statement."}
+      }
+    }
+  }
+}

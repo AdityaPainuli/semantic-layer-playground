@@ -1,0 +1,168 @@
+{
+  "company": "Fairhaven Clinics, a young group of private clinics in Ireland. Patients see our doctors, get treatments and medicine, and pay themselves or through their health plan.",
+  "today": "2026-06-30",
+  "currency": "EUR",
+  "tables": {
+    "clinic": {
+      "one_row_is": "one clinic of the group, including one that has closed and one that has not opened yet",
+      "told_apart_by": ["name"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "code": {"kind": "text", "meaning": "The three letters we use for the clinic on rotas and labels."},
+        "name": {"kind": "text", "meaning": "The name of the clinic."},
+        "city": {"kind": "text", "meaning": "The city the clinic is in. There are two clinics in Dublin."},
+        "opened_on": {"kind": "date", "meaning": "The first day the clinic sees patients. If that day is still to come, the clinic has not opened yet."},
+        "closed_on": {"kind": "date", "meaning": "The last day the clinic saw patients before it closed for good.", "empty_means": "the clinic has not been closed"},
+        "rooms": {"kind": "whole number", "meaning": "How many consulting rooms the clinic has."}
+      }
+    },
+    "specialty": {
+      "one_row_is": "one medical field that we offer or plan to offer",
+      "told_apart_by": ["name"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "name": {"kind": "text", "meaning": "The name of the medical field."},
+        "referral_needed": {"kind": "yes or no", "meaning": "Whether a patient needs a letter from another doctor to be seen in this field."}
+      }
+    },
+    "doctor": {
+      "one_row_is": "one doctor who works for us, used to work for us, or has signed to start later",
+      "told_apart_by": ["staff_no"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "staff_no": {"kind": "text", "meaning": "The staff number. We go by this number because two doctors can have the same name."},
+        "full_name": {"kind": "person name", "meaning": "The doctor's full name."},
+        "specialty_id": {"kind": "link", "meaning": "The medical field the doctor works in."},
+        "clinic_id": {"kind": "link", "meaning": "The doctor's home clinic, where they are based. Some doctors also see patients at other clinics; the appointment says where."},
+        "supervisor_id": {"kind": "link", "meaning": "The senior doctor this doctor reports to. It is often someone from another medical field.", "empty_means": "the doctor reports to no other doctor"},
+        "contract": {"kind": "fixed values", "meaning": "How the doctor works for us.", "values": {"E": "employed", "V": "visiting, comes in on agreed days"}},
+        "joined_on": {"kind": "date", "meaning": "The first working day with us. If that day is still to come, the doctor has not started yet."},
+        "left_on": {"kind": "date", "meaning": "The last working day with us. If that day is still to come, the doctor has given notice and works here until then.", "empty_means": "the doctor has not left and has not given notice"}
+      }
+    },
+    "health_plan": {
+      "one_row_is": "one health plan of an insurance company that we have a contract for",
+      "told_apart_by": ["insurer", "name"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "insurer": {"kind": "text", "meaning": "The insurance company behind the plan. One company can have several plans."},
+        "name": {"kind": "text", "meaning": "The name of the plan. Different insurance companies use the same plan names."},
+        "cover_pct": {"kind": "number", "meaning": "How much of a covered treatment the plan pays, in percent. The patient pays the rest."},
+        "annual_max": {"kind": "money", "meaning": "The most the plan pays for one patient in a calendar year, going by the dates of the invoices.", "empty_means": "there is no maximum"},
+        "pay_days": {"kind": "whole number", "meaning": "How many days the insurance company has to pay an invoice."},
+        "contract_from": {"kind": "date", "meaning": "The day our contract for this plan starts."}
+      }
+    },
+    "patient": {
+      "one_row_is": "one person who has signed up with us as a patient",
+      "told_apart_by": ["patient_no"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "patient_no": {"kind": "text", "meaning": "The number on the patient card. We go by this number because some patients have the same name."},
+        "full_name": {"kind": "person name", "meaning": "The patient's full name."},
+        "born_on": {"kind": "date", "meaning": "The patient's date of birth."},
+        "sex": {"kind": "fixed values", "meaning": "The patient's sex.", "values": {"F": "female", "M": "male"}},
+        "phone": {"kind": "text", "meaning": "The phone number we can reach the patient on. Two patients of one household can have the same number."},
+        "town": {"kind": "text", "meaning": "The town the patient lives in."},
+        "registered_on": {"kind": "date", "meaning": "The day the patient signed up with us. That can be long before the first visit."},
+        "health_plan_id": {"kind": "link", "meaning": "The health plan the patient is on today. Older invoices may have gone to an earlier plan.", "empty_means": "the patient has no health plan and pays everything themselves"},
+        "member_no": {"kind": "text", "meaning": "The patient's membership number with the health plan.", "empty_means": "the patient has no health plan"},
+        "primary_doctor_id": {"kind": "link", "meaning": "The patient's regular doctor. The patient can see other doctors as well.", "empty_means": "the patient has not chosen a regular doctor"},
+        "sms_reminders": {"kind": "yes or no", "meaning": "Whether the patient wants a text message before an appointment."}
+      }
+    },
+    "appointment": {
+      "one_row_is": "one appointment a patient has made, whether it is still to come, took place, was missed or was cancelled",
+      "told_apart_by": ["appointment_no"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "appointment_no": {"kind": "text", "meaning": "The number of the appointment, printed on the reminder card."},
+        "patient_id": {"kind": "link", "meaning": "The patient the appointment is for."},
+        "doctor_id": {"kind": "link", "meaning": "The doctor the appointment is with.", "empty_means": "no doctor has been assigned"},
+        "clinic_id": {"kind": "link", "meaning": "The clinic where the appointment takes place. This is not always the doctor's home clinic."},
+        "kind": {"kind": "fixed values", "meaning": "What sort of appointment it is.", "values": {"N": "new problem", "F": "follow-up of an earlier visit", "U": "urgent"}},
+        "booked_on": {"kind": "date", "meaning": "The day the appointment was made."},
+        "visit_date": {"kind": "date", "meaning": "The day the appointment is for."},
+        "status": {"kind": "fixed values", "meaning": "Where the appointment stands. Only the ones that are done count as visits.", "values": {"B": "booked, still to come", "D": "done, the patient was here and was seen", "C": "cancelled beforehand", "N": "missed, the patient did not turn up"}},
+        "cancelled_on": {"kind": "date", "meaning": "The day the appointment was cancelled.", "empty_means": "the appointment was not cancelled"}
+      }
+    },
+    "treatment": {
+      "one_row_is": "one treatment on our price list",
+      "told_apart_by": ["code"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "code": {"kind": "text", "meaning": "The code of the treatment on the price list."},
+        "name": {"kind": "text", "meaning": "What the treatment is called. Treatments of different fields can have the same name, such as a consultation."},
+        "specialty_id": {"kind": "link", "meaning": "The medical field that offers the treatment.", "empty_means": "every field can offer it"},
+        "list_price": {"kind": "money", "meaning": "The price on today's price list, which has been valid since 1 January 2026."},
+        "minutes": {"kind": "whole number", "meaning": "How long the treatment takes, in minutes."},
+        "covered": {"kind": "yes or no", "meaning": "Whether health plans pay their part of the treatment. If not, the patient pays all of it."}
+      }
+    },
+    "appointment_treatment": {
+      "one_row_is": "one treatment given at one visit",
+      "told_apart_by": ["appointment_id", "treatment_id"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "appointment_id": {"kind": "link", "meaning": "The visit at which the treatment was given."},
+        "treatment_id": {"kind": "link", "meaning": "The treatment that was given."},
+        "quantity": {"kind": "whole number", "meaning": "How many times it was given at this visit, for example twice when both eyes were done."},
+        "unit_price": {"kind": "money", "meaning": "What we charged for giving it once. It follows the price list that was valid on the day of the visit and is lower if the patient got a discount."}
+      }
+    },
+    "medicine": {
+      "one_row_is": "one medicine in one strength and form that we hand out",
+      "told_apart_by": ["name", "strength"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "name": {"kind": "text", "meaning": "The name of the medicine, without its strength and form."},
+        "strength": {"kind": "text", "meaning": "How strong the medicine is."},
+        "form": {"kind": "fixed values", "meaning": "The form the medicine comes in.", "values": {"tablet": "tablet", "capsule": "capsule", "syrup": "syrup", "gel": "gel", "cream": "cream", "eye drops": "eye drops", "inhaler": "inhaler"}},
+        "pack_price": {"kind": "money", "meaning": "What a patient pays for one pack today."},
+        "stock": {"kind": "whole number", "meaning": "How many packs we have left, all clinics together."},
+        "min_stock": {"kind": "whole number", "meaning": "The number of packs we always want to have. As soon as fewer are left, we have to reorder."},
+        "prescription_only": {"kind": "yes or no", "meaning": "Whether the law allows us to hand it out only on prescription."}
+      }
+    },
+    "prescription": {
+      "one_row_is": "one medicine prescribed at one visit",
+      "told_apart_by": ["appointment_id", "medicine_id"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "appointment_id": {"kind": "link", "meaning": "The visit at which the medicine was prescribed."},
+        "medicine_id": {"kind": "link", "meaning": "The medicine that was prescribed."},
+        "packs": {"kind": "whole number", "meaning": "How many packs were prescribed."},
+        "pack_price": {"kind": "money", "meaning": "What one pack cost on the day of the visit."},
+        "days": {"kind": "whole number", "meaning": "For how many days the patient should take the medicine.", "empty_means": "the patient takes it only when needed"},
+        "dispensed_on": {"kind": "date", "meaning": "The day the patient picked the medicine up at the clinic. We only charge for medicine that was picked up.", "empty_means": "the patient has not picked it up"}
+      }
+    },
+    "invoice": {
+      "one_row_is": "one invoice for one visit, sent either to the patient or to a health plan",
+      "told_apart_by": ["invoice_no"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "invoice_no": {"kind": "text", "meaning": "The number printed on the invoice. It starts again every year."},
+        "appointment_id": {"kind": "link", "meaning": "The visit the invoice is for. One visit can have two invoices, one to the health plan and one to the patient."},
+        "health_plan_id": {"kind": "link", "meaning": "The health plan the invoice went to.", "empty_means": "the invoice went to the patient"},
+        "issued_on": {"kind": "date", "meaning": "The date of the invoice, the day we wrote and sent it."},
+        "due_on": {"kind": "date", "meaning": "The last day on which it can be paid in time."},
+        "amount": {"kind": "money", "meaning": "The full amount of the invoice."},
+        "status": {"kind": "fixed values", "meaning": "Where the invoice stands. Open means it is not fully paid, though a part may have come in. Cancelled means it was written by mistake and counts for nothing; a correct one was written in its place.", "values": {"open": "open", "paid": "paid", "cancelled": "cancelled"}}
+      }
+    },
+    "payment": {
+      "one_row_is": "one sum of money that came in",
+      "told_apart_by": ["receipt_no"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "receipt_no": {"kind": "text", "meaning": "The number of the receipt we wrote for the money."},
+        "invoice_id": {"kind": "link", "meaning": "The invoice the money is for. An invoice can be paid in several parts.", "empty_means": "we have not found out yet which invoice the money is for"},
+        "paid_on": {"kind": "date", "meaning": "The day the money came in."},
+        "amount": {"kind": "money", "meaning": "How much money came in."},
+        "method": {"kind": "fixed values", "meaning": "How it was paid.", "values": {"card": "card", "cash": "cash", "bank transfer": "bank transfer", "direct debit": "direct debit"}}
+      }
+    }
+  }
+}

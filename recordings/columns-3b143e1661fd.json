@@ -1,0 +1,86 @@
+{
+ "job": "columns",
+ "think": true,
+ "seconds": 36.4,
+ "tokens": 1246,
+ "prompt": "One row of the table \"policy_amount\" is: A specific dollar amount associated with a policy, categorized by type and coverage. We call it PolicyAmount.\nThe other tables hold: agreement_party_role: AgreementRole, A party's assigned role in a specific agreement during a given time period.; catastrophe: Catastrophe, A named catastrophe event type tracked by the company.; claim: Claim, A single insurance claim filed against an insurable object.; claim_amount: ClaimAmount, A specific dollar amount associated with a claim, categorized by type.; claim_coverage: ClaimCoverage, The link between a claim and the policy coverage detail that governs it.; expense_payment: ExpensePayment, A claim amount designated as an expense payment.; expense_reserve: ExpenseReserve, A claim amount designated as an expense reserve.; loss_payment: LossPayment, A claim amount designated as a loss payment.; loss_reserve: LossReserve, A claim amount designated as a loss reserve.; policy: Policy, An insurance policy issued to a customer for a defined term.; policy_coverage_detail: PolicyCoverage, A specific coverage line within a policy for an insurable object during a period.; premium: Premium, A policy amount designated as a premium.\n\nColumns of \"policy_amount\":\n  policy_amount_identifier (bigint, 12 of 12 filled, 12 different, primary key): 1, 2, 3, 4, 5, 6\n  geographic_location_identifier (integer, 0 of 12 filled, 0 different): \n  policy_identifier (integer, 12 of 12 filled, 2 different, declared link to policy.policy_identifier): 1, 2\n  effective_date (timestamp without time zone, 12 of 12 filled, 6 different, declared link to policy_coverage_detail.effective_date): 2015-01-01 00:00:00, 2016-01-01 00:00:00, 2017-01-01 00:00:00, 2018-01-01 00:00:00, 2019-01-01 00:00:00, 2019-06-01 00:00:00\n  amount_type_code (character varying, 6 of 12 filled, 1 different): Year\n  earning_begin_date (timestamp without time zone, 0 of 12 filled, 0 different): \n  earning_end_date (timestamp without time zone, 0 of 12 filled, 0 different): \n  policy_coverage_detail_identifier (integer, 12 of 12 filled, 6 different, declared link to policy_coverage_detail.policy_coverage_detail_identifier): 1, 2, 3, 4, 5, 6\n  policy_amount (numeric, 12 of 12 filled, 8 different): 1000000.00, 15000.00, 16000.00, 17000.00, 18000.00, 20000.00\n  insurable_object_identifier (integer, 0 of 12 filled, 0 different): \n  insurance_type_code (character, 0 of 12 filled, 0 different): \n\nSample rows:\n  policy_amount_identifier=1, policy_identifier=1, effective_date=2015-01-01 00:00:00, policy_coverage_detail_identifier=1, policy_amount=1000000.00\n  policy_amount_identifier=2, policy_identifier=1, effective_date=2015-01-01 00:00:00, amount_type_code=Year, policy_coverage_detail_identifier=1, policy_amount=15000.00\n  policy_amount_identifier=3, policy_identifier=1, effective_date=2016-01-01 00:00:00, policy_coverage_detail_identifier=2, policy_amount=1000000.00\n  policy_amount_identifier=4, policy_identifier=1, effective_date=2016-01-01 00:00:00, amount_type_code=Year, policy_coverage_detail_identifier=2, policy_amount=16000.00\n\nFor every column choose:\n- role:\n    row_id  a technical row number that means nothing outside this database\n    link    it points at a row of another table\n    fact    something true about the PolicyAmount that people would ask about\n    skip    it only serves the software, such as the time a row was saved\n- word: for a fact, a short lower_snake_case English name that a person would understand without seeing the table, with abbreviations written out, like shipped_on or gross_weight. For a link, the part the other thing plays here, like sender or warehouse. If two columns are the two ends of one time span, or an amount and its currency, give both the SAME word.\n- type: for a fact, what kind of value it is.\n    string: a name or a short text\n    int: a whole number\n    decimal: a measured number, it may have a unit\n    bool: yes or no\n    date: one day\n    enum: one of a few fixed values\n    money: an amount, with its currency\n    masked_ref: an account, card or customer number, only the last four digits are kept\n    person_name: the name of a human\n    currency of a money\n    unit of a decimal\n    start of a period\n    end of a period\n    none: not a fact\n- meaning: one short line that says what the value tells you. If two columns share a word, say what they tell you together, and write the same line for both. Never repeat a value from the data.\n- codes: for a column with short codes, what each code means as one or two plain lower-case words. Look at the other columns of the same row to work it out.",
+ "reply": {
+  "policy_amount_identifier": {
+   "why": "It is only a technical row number for this table.",
+   "role": "row_id",
+   "word": "",
+   "type": "none",
+   "meaning": "A number that identifies this row and carries no business meaning."
+  },
+  "geographic_location_identifier": {
+   "why": "It points at the geographic location the amount belongs to, but is never filled in.",
+   "role": "link",
+   "word": "location",
+   "type": "none",
+   "meaning": "The geographic area the amount is reported for; not used in this data."
+  },
+  "policy_identifier": {
+   "why": "It points at the policy the amount belongs to.",
+   "role": "link",
+   "word": "policy",
+   "type": "none",
+   "meaning": "The insurance policy this amount belongs to."
+  },
+  "effective_date": {
+   "why": "Businesses ask which date an amount applies to.",
+   "role": "fact",
+   "word": "effective_date",
+   "type": "date",
+   "meaning": "The date this amount takes effect."
+  },
+  "amount_type_code": {
+   "why": "It says what kind of figure the amount is, which people ask about.",
+   "role": "fact",
+   "word": "amount_type",
+   "type": "enum",
+   "meaning": "The kind of figure the amount represents, such as a yearly figure or a limit amount left blank."
+  },
+  "earning_begin_date": {
+   "why": "It is the start of the earning period for the amount.",
+   "role": "fact",
+   "word": "earning_period",
+   "type": "date",
+   "meaning": "The first day of the period over which the amount is earned; not used in this data."
+  },
+  "earning_end_date": {
+   "why": "It is the end of the earning period for the amount.",
+   "role": "fact",
+   "word": "earning_period",
+   "type": "date",
+   "meaning": "The last day of the period over which the amount is earned; not used in this data."
+  },
+  "policy_coverage_detail_identifier": {
+   "why": "It points at the coverage line within a policy that the amount belongs to.",
+   "role": "link",
+   "word": "coverage",
+   "type": "none",
+   "meaning": "The coverage line within the policy that this amount belongs to."
+  },
+  "policy_amount": {
+   "why": "It is the dollar figure the table exists to record.",
+   "role": "fact",
+   "word": "amount",
+   "type": "money",
+   "meaning": "The dollar value of the amount recorded for the policy or coverage."
+  },
+  "insurable_object_identifier": {
+   "why": "It would point at the insured item, but is never filled in.",
+   "role": "link",
+   "word": "insurable object",
+   "type": "none",
+   "meaning": "The insured item the amount relates to; not used in this data."
+  },
+  "insurance_type_code": {
+   "why": "It would name the line of insurance, but is never filled in.",
+   "role": "fact",
+   "word": "insurance_type",
+   "type": "enum",
+   "meaning": "The line of insurance the amount belongs to; not used in this data."
+  }
+ }
+}

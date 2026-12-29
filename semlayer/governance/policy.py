@@ -1,11 +1,12 @@
 """Who may read what. Checked before any query is built. A workspace can only make the rules tighter."""
 
+from semlayer.audit.steps import Stop
 from semlayer.values import name_norm
 
 PLATFORM = {"actions": {"read"}, "roles": {"admin", "member"}}
 
 
-class Denied(Exception):
+class Denied(Stop):
     pass
 
 

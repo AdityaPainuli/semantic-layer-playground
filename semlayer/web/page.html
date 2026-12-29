@@ -152,13 +152,13 @@ const STOPS = { database: ["Connect", "Read schema", "Sample rows"], documents: 
 const SHARED = ["Name", "Link", "Compare", "Review", "Check", "Sign"], MODEL = ["Name", "Link", "Compare"];
 
 function connect() {
-  return `<h1>Two sources, one way in</h1>
+  return `<h1>${S.sources.length > 1 ? "Two sources, one way in" : "The way in"}</h1>
     <p class="soft">The model suggests what each table, column and printed label means. Code tests every suggestion on the data. You answer, then the packs are signed. Nothing from the client's database is copied.</p><!--note-->
     ${S.sources.map(source).join("")}
-    <p><button data-do="reset">Start over</button> <span class="soft small">Forgets the packs, the answers and what was read from the PDFs. The made-up bills stay.</span></p>`;
+    <p><button data-do="reset">Start over</button> <span class="soft small">Forgets the packs, the answers and what was read from documents. The sources stay as they are.</span></p>`;
 }
 function source(s) {
-  const r = s.record, signed = s.stage === "signed", at = !r ? 0 : signed ? 9 : 6;
+  const r = s.record, signed = s.stage === "signed", at = signed ? 9 : r ? 6 : 0;
   const steps = [...STOPS[s.connector], ...SHARED].map((n, i) => `<li class="${i < at ? "done" : i === at ? "now" : ""} ${MODEL.includes(n) ? "model" : ""}">${n}</li>`).join("");
   const left = r ? r.decisions.filter(d => !(d.id in r.answers)).length : 0, g = gates[s.id];
   const first = S.sources[0].id === s.id || S.sources[0].stage === "signed";
@@ -166,7 +166,7 @@ function source(s) {
     <div class="row"><h2>${esc(s.id)}</h2>${chip(s.connector === "database" ? "database, read live" : "PDF folder, read once and stored", s.connector)}
       <span class="grow"></span>${signed ? chip("signed", "good") : !r ? chip("not connected") : left ? chip(`${left} open`, "warn") : chip("all answered", "good")}</div>
     <ol class="steps">${steps}</ol>
-    ${!r ? `<p style="margin-top:14px"><button class="main" data-do="suggest" data-id="${s.id}" ${first ? "" : "disabled"}>Connect and get suggestions</button>
+    ${!r && signed ? `<p style="margin-top:14px">A data dictionary came with this one. It says what every table and column means, so nothing had to be guessed or reviewed.</p>` : !r ? `<p style="margin-top:14px"><button class="main" data-do="suggest" data-id="${s.id}" ${first ? "" : "disabled"}>Connect and get suggestions</button>
       <span class="soft small">${first ? "" : "Sign the first source before this one. Its words are what the labels are matched to."}</span></p>` : review(s, r, signed)}
     ${r && !signed ? `<div class="row" style="margin-top:16px">
       ${left ? `<button data-do="accept" data-id="${s.id}">Accept all that passed their test</button><button data-do="simulate" data-id="${s.id}">Let the simulated admin answer the rest</button>` : ""}
@@ -286,11 +286,11 @@ function ontology() {
 
 let typed = "", as = "";
 function ask() {
-  return `<h1>Ask both sources at once</h1><p class="soft">The model turns your question into ontology words. Code finds them in each mapping, writes the queries and puts the results together. If anything the answer needs is missing or unsure, you hear what it is and get no answer.</p><!--note-->
-    <form class="ask" data-form="ask"><input type="text" name="q" aria-label="Question" placeholder="${esc(S.questions[0].ask)}" value="${esc(typed)}">
+  return `<h1>${S.sources.length > 1 ? "Ask both sources at once" : "Ask"}</h1><p class="soft">The model turns your question into ontology words. Code finds them in each mapping, writes the queries and puts the results together. If anything the answer needs is missing or unsure, you hear what it is and get no answer.</p><!--note-->
+    <form class="ask" data-form="ask"><input type="text" name="q" aria-label="Question" placeholder="${esc(S.questions[0]?.ask || "")}" value="${esc(typed)}">
       <select name="as" aria-label="Ask as"><option value="">as the admin</option>${S.workspace.members.map(p => `<option ${p === as ? "selected" : ""} value="${esc(p)}">as ${esc(p)}</option>`).join("")}</select>
       <button class="main" data-do="none">Ask</button></form>
-    <details ${last ? "" : "open"} style="margin-top:12px"><summary>Questions to try</summary><div class="samples">${S.questions.map((q, i) => `<button data-do="sample" data-n="${i}" title="${esc(q.about)}">${esc(q.ask)}${q.as ? ` <span class="soft">as ${esc(q.as)}</span>` : ""}</button>`).join("")}</div></details>
+    ${!S.questions.length ? "" : `<details ${last ? "" : "open"} style="margin-top:12px"><summary>Questions to try</summary><div class="samples">${S.questions.map((q, i) => `<button data-do="sample" data-n="${i}" title="${esc(q.about)}">${esc(q.ask)}${q.as ? ` <span class="soft">as ${esc(q.as)}</span>` : ""}</button>`).join("")}</div></details>`}
     ${last ? result(last) : ""}`;
 }
 const place = p => p.file ? `<button class="chip documents" data-do="paper" data-file="${esc(p.file)}">${esc(p.file)}</button>` : `<span class="chip ${kind(p.source)}">${esc(`${p.source}, ${p.table} ${p.row}`)}</span>`;
@@ -299,17 +299,20 @@ function result(a) {
   const refused = ["not_enough", "cannot"].includes(a.status), misread = "no, of something else";
   const left = (r.left_out || []).map(([part, why]) => why === misread ? `It says <b>${esc(part)}</b>, and the question may mean something else by that.` : `It leaves out <b>${esc(part)}</b>: ${esc(why)}.`).join("<br>");
   const filters = (r.filters || []).map(([w, t, v]) => `<b>${words(w)}</b> ${esc(t)} ${esc(Array.isArray(v) ? v.join(" to ") : v)}`).join("<br>") || "none";
+  const table = "table" in r, lacks = (r.one_request_lacks || []).map(x => `<b>${esc(x)}</b>`).join(", ");
   return `<section class="card" style="margin-top:22px"><p class="small soft">${esc(a.question)} <span>(${esc(a.actor.name)})</span></p>
       <p class="answer">${esc(first)}${rest.length && !refused ? `\n<span class="rest">${esc(rest.join("\n"))}</span>` : ""}</p>
       ${refused ? `<ul class="why">${rest.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
       ${a.notes.map(n => `<div class="callout small">${esc(n)}</div>`).join("")}${a.gaps.map(n => `<div class="callout warn small">${esc(n)}</div>`).join("")}
-      ${a.rows.length ? `${refused ? `<h3 style="margin-top:20px">Records in doubt</h3>` : ""}<div class="scroll"><table><thead><tr><th>Record</th>${cols.map(c => `<th>${words(c.split(".").pop())}</th>`).join("")}<th>Found in</th><th>Linked to it</th></tr></thead><tbody>
-        ${a.rows.map(x => `<tr><td>${esc(x.name)}</td>${cols.map(c => `<td>${x.either[c] ? x.either[c].map(e => `<div>${esc(e.shown)} ${place(e.from)}</div>`).join("") : esc(x.shown[c])}</td>`).join("")}
+      ${a.rows.length ? `${refused ? `<h3 style="margin-top:20px">Records in doubt</h3>` : ""}<div class="scroll"><table><thead><tr>${table ? "" : "<th>Record</th>"}${cols.map(c => `<th>${words(c.split(".").pop())}</th>`).join("")}<th>Found in</th><th>Linked to it</th></tr></thead><tbody>
+        ${a.rows.map(x => `<tr>${table ? "" : `<td>${esc(x.name)}</td>`}${cols.map(c => `<td>${x.either[c] ? x.either[c].map(e => `<div>${esc(e.shown)} ${place(e.from)}</div>`).join("") : esc(x.shown[c])}</td>`).join("")}
           <td>${x.from.map(place).join("<br>")}</td><td class="small">${[...x.linked.map(l => `${esc(l.says)} <span class="soft">(${esc(l.because)})</span>`), ...x.without.map(name => `no ${esc(name)} found`)].join("<br>")}</td></tr>`).join("")}</tbody></table></div>` : ""}</section>
     <section class="card"><h2 style="margin-bottom:16px">How it got there</h2><ol class="how">
-      <li><h3>The model picked words</h3><p>${esc(r.why)}</p>${r.about ? `<table><tr><td class="soft">About</td><td><b>${esc(r.about)}</b></td></tr><tr><td class="soft">Filters</td><td>${filters}</td></tr>
+      ${lacks ? `<li><h3>One request was not enough</h3><p>It has nothing for ${lacks}.</p></li>` : ""}
+      <li><h3>${table ? "The model said what one row is and which numbers stand in it" : "The model picked words"}</h3><p>${esc(r.why)}</p>${r.table ? `<pre>${esc(r.table)}</pre>` : ""}${r.about ? `<table><tr><td class="soft">About</td><td><b>${esc(r.about)}</b></td></tr><tr><td class="soft">Filters</td><td>${filters}</td></tr>
         <tr><td class="soft">Give</td><td>${esc(r.give)}${r.measure ? ` of <b>${words(r.measure)}</b>` : ""}${r.show?.length ? `: ${r.show.map(w => `<b>${words(w)}</b>`).join(", ")}` : ""}${r.order_by ? `, ${esc(r.order)} by ${words(r.order_by)}${r.first ? `, first ${r.first}` : ""}` : ""}</td></tr></table>` : ""}</li>
-      ${r.about ? `<li><h3>The model looked at the question again</h3><p>${left || "The request holds all of it."}</p></li>` : ""}
+      ${r.about || r.table ? `<li><h3>The model looked at the question again</h3><p>${left || `The ${table ? "table" : "request"} holds all of it.`}</p></li>` : ""}
+      ${r.readings > 1 ? `<li><h3>The question was read ${r.readings === 2 ? "twice" : "three times"}, each time in another order</h3><p>${a.stopped_at === "compare the readings" ? "Every reading came to another result, so none of them is the answer." : `${r.readings === 2 ? "Both readings" : "Two of the readings"} came to the same result. This is one of them.`}</p></li>` : ""}
       ${a.scope ? `<li><h3>Code checked access</h3><p>${esc(a.actor.name)} may read ${esc(a.scope)}.</p></li>` : ""}
       ${a.places.length ? `<li><h3>Code looked the words up in the mappings</h3><div class="scroll"><table><thead><tr><th>Word</th>${Object.keys(a.places[0].sources).map(s => `<th>${chip(s, kind(s))}</th>`).join("")}</tr></thead>
         ${a.places.map((p, i) => `${p.rule && !a.places[i - 1]?.rule ? `<tr><td class="soft small" colspan="3" style="padding-top:18px">To apply the rule "${words(p.rule).toLowerCase()}"</td></tr>` : ""}
@@ -330,7 +333,7 @@ async function paper(file) {
 
 // ---------- clicks ----------
 
-const question = (q, who) => { typed = q; as = who || ""; run("The model is picking words, then code reads both sources...", async () => { last = await api("/api/ask", { question: q, as: who || null }); }); };
+const question = (q, who) => { typed = q; as = who || ""; run("The model is picking words, then code reads the data...", async () => { last = await api("/api/ask", { question: q, as: who || null }); }); };
 const done = async id => { delete gates[id]; await load(); };
 const actions = {
   none() {},
@@ -345,8 +348,8 @@ const actions = {
   save: b => run("Saving...", async () => { const key = b.dataset.id + b.dataset.decision; await api(`/api/sources/${b.dataset.id}/answers`, { [b.dataset.decision]: drafts[key] }); delete open[key]; await done(b.dataset.id); }),
   check: b => run("Building the packs and testing them...", async () => { gates[b.dataset.id] = await api(`/api/sources/${b.dataset.id}/check`, {}); }),
   sign: b => run("Signing, then reading what is new...", async () => { await api(`/api/sources/${b.dataset.id}/sign`, {}); await done(b.dataset.id); O = null; }),
-  changes: () => run("Looking at both sources...", async () => { news = await api("/api/changes", {}); await load(); }),
-  reset() { if (confirm("Forget the signed packs, all answers and everything read from the PDFs?")) run("Starting over...", async () => { await api("/api/reset", {}); last = O = null; gates = {}; news = {}; open = {}; await load(); }); },
+  changes: () => run("Looking for changes...", async () => { news = await api("/api/changes", {}); await load(); }),
+  reset() { if (confirm("Forget the signed packs, all answers and everything read from documents?")) run("Starting over...", async () => { await api("/api/reset", {}); last = O = null; gates = {}; news = {}; open = {}; await load(); }); },
 };
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-tab]"), b = e.target.closest("[data-do]");

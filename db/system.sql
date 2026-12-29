@@ -127,3 +127,9 @@ create table if not exists decision_receipts (
   packs jsonb not null,                 -- the exact versions this answer depends on
   at timestamptz not null default now()
 );
+-- One id per question. It ties these rows together, and its trace in MLflow has the same one.
+alter table model_runs add column if not exists question_id uuid;
+alter table model_runs add column if not exists tokens_in int;
+alter table model_runs add column if not exists model text;
+alter table fact_reads add column if not exists question_id uuid;
+alter table decision_receipts add column if not exists question_id uuid;

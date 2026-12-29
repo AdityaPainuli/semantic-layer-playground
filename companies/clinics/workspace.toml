@@ -1,0 +1,14 @@
+# A made-up group of clinics. Another model wrote the tables, the data dictionary and the questions.
+workspace = "clinics"
+domain = "clinics"
+publisher = "org:clinics"
+today = "2026-06-30"
+members = []
+
+[locale]
+currency = "EUR"
+date_order = "DMY"
+
+[[source]]
+id = "clinics-db"
+connector = "database"

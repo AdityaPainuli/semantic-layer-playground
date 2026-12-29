@@ -339,12 +339,12 @@
 | right | Which UPI app did Anita use for the Kaveri Volt payment on 11 August 2026? | The payment is there, but only the word upi is stored, not the app. | There is not enough data to answer that.<br>The model found no words for this in the ontology. It says: The ontology has no word for the specific UPI app used; Payment.payment_method only records the broad method (card, cash, upi) and does not name the individual app. |
 | right | when did vikrams skylark account start | The account is only on PDF bills, its opening date is not known. | There is not enough data to answer that.<br>No source has a member like "vikrams skylark". |
 
-## All of them again with one source missing
+## All of them again
 
-| Missing | Right answer | No answer | Wrong answer |
+| | Right answer | No answer | Wrong answer |
 |---|---|---|---|
-| client-db | 15 | 282 | 7 |
-| paper-bills | 73 | 229 | 2 |
+| without client-db | 15 | 282 | 7 |
+| without paper-bills | 73 | 229 | 2 |
 
 ### The wrong ones without client-db
 

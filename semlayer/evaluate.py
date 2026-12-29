@@ -1,15 +1,22 @@
-"""Asks every test question and compares the answer with the known one. Then all of them again with one source missing.
+"""Asks every test question and compares the answer with the known one. Then all of them again with one source missing,
+or with many more rows.
 
-The questions are in data/truth.json, and in data/questions.json the ones about not having enough data."""
+The questions are in data/truth.json and data/questions.json of the workspace. A known answer is written there, or it comes
+from a query that somebody else wrote for the same question."""
 
 import json
+import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from decimal import Decimal
 
+import psycopg
+
 from semlayer import config
+from semlayer.compare import alike, is_number, plain, same_rows
 from semlayer.context.answer import answer, person
+from semlayer.knowledge.store import load
 from semlayer.packs import store
 from semlayer.values import norm
 
@@ -22,6 +29,14 @@ TITLES = {
     "held out": "Questions I never saw, 39 of 40 right the first time",
     "numbers": "More of those, about account numbers, 25 of 32 right the first time",
     "who": "More of those, about account numbers, who paid and when, 26 of 32 right the first time",
+    # The insurance questions, by what is still missing to answer them.
+    "fits": "What it can answer today",
+    "in one row": "Needs several things in one row, such as agent, policy and claim",
+    "per thing": "Needs a number for each policy, agent, holder or claim",
+    "worked out": "Needs an average, a ratio or a number of days",
+    # The made-up companies.
+    "practice": "Questions I tuned on",
+    "new company": "Written by another model, and nothing was tuned on them",
 }
 ANSWERED = ("answered", "units")
 
@@ -42,6 +57,10 @@ def right(q, out):
         return False
     if q.get("zero"):
         return not rows or Decimal(out.get("total", -1)) == 0
+    if "table" in q:
+        return same_rows(q["table"], [r["raw"] for r in rows if not r.get("nothing")]) or same_rows(
+            q["table"], [r["raw"] for r in rows]
+        )
     if "rows" in q:
         files = [{p.get("file") for p in r["from"]} for r in rows]
         return len(rows) == len(q["rows"]) and all(any(name in f for f in files) for name in q["rows"])
@@ -54,11 +73,21 @@ def right(q, out):
     numbers = [out.get("total"), *out.get("sums", {}).values()]
     if len(rows) == 1 and "total" not in out:
         numbers += rows[0]["raw"].values()
-    return any(is_number(v) and Decimal(str(v)) == Decimal(q["total"]) for v in numbers)
+    return any(is_number(v) and alike([q["total"]], [str(v)]) for v in numbers)
 
 
-def is_number(v):
-    return v is not None and str(v).replace(".", "", 1).isdigit()
+def with_known(questions):
+    """Runs the queries behind the known answers on the rows that are there now. A single number is known as a total."""
+    if not any("sql" in q for q in questions):
+        return questions
+    with psycopg.connect(config.CLIENT_DB) as db:
+        return [q | known(db.execute(q["sql"]).fetchall()) if "sql" in q else q for q in questions]
+
+
+def known(rows):
+    table = [[plain(v) for v in row] for row in rows]
+    alone = len(rows) == 1 and len(rows[0]) == 1 and is_number(table[0][0])
+    return {"total": table[0][0]} if alone else {"table": table}
 
 
 def run(questions):
@@ -76,13 +105,12 @@ def run(questions):
 
 def wordings():
     """Every question in every wording, with its group. "main" ones are on the page."""
-    truth = json.loads((config.ROOT / "data" / "truth.json").read_text())
-    more = json.loads((config.ROOT / "data" / "questions.json").read_text())
-    known = [
-        q | {"ask": ask, "group": "known", "main": ask == q["ask"]} for q in truth["questions"] for ask in [q["ask"], *q["also"]]
-    ]
-    unseen = [q | {"group": "unseen", "ask": q["unseen"]} for q in truth["questions"]]
-    new = [q | {"group": "new"} for q in truth["new_questions"]]
+    files = [config.HOME / "data" / name for name in ("truth.json", "questions.json")]
+    truth, more = (json.loads(f.read_text()) if f.exists() else {} for f in files)
+    asked = truth.get("questions", [])
+    known = [q | {"ask": ask, "group": "known", "main": ask == q["ask"]} for q in asked for ask in [q["ask"], *q["also"]]]
+    unseen = [q | {"group": "unseen", "ask": q["unseen"]} for q in asked]
+    new = [q | {"group": "new"} for q in truth.get("new_questions", [])]
     return known + unseen + new + [q | {"group": group} for group, some in more.items() for q in some]
 
 
@@ -96,6 +124,22 @@ def without(gone):
         yield
     finally:
         config.WORKSPACE["source"], store.installed = sources, installed
+
+
+def has_more_rows():
+    return (config.HOME / "data" / "more.sql").exists()
+
+
+@contextmanager
+def more_rows():
+    """As if the client had many more records. With two policies and two claims a wrong answer can look right.
+
+    No question is asked in another way: the model never sees a row."""
+    load("more.sql")
+    try:
+        yield
+    finally:
+        load("client.sql")
 
 
 def wrong_answers(results):
@@ -115,10 +159,13 @@ def table(results):
 
 
 def main():
-    questions = wordings()
-    results, lines = run(questions), ["# Test questions", ""]
+    os.environ["MLFLOW_TRACKING_URI"] = ""  # benchmark.py keeps these. Here they would bury the questions people ask
+    questions, sources = wordings(), [s["id"] for s in config.WORKSPACE["source"]]
+    results, lines = run(with_known(questions)), ["# Test questions", ""]
     for group, title in TITLES.items():
         some = [r for r in results if r["group"] == group]
+        if not some:
+            continue
         score = f"{sum(r['right'] for r in some)} of {len(some)} right, {len(wrong_answers(some))} wrong answers"
         lines += [f"## {title}: {score}", "", *table(some)]
         print(f"\n{title}")
@@ -126,18 +173,17 @@ def main():
             if not r["right"]:
                 print(f"  {r['ask']}\n    " + r["answer"]["text"].replace("\n", "\n    "))
         print(f"  {score}")
-    lines += ["## All of them again with one source missing", ""]
-    lines += ["| Missing | Right answer | No answer | Wrong answer |", "|---|---|---|---|"]
+    again = {f"without {s}": without(s) for s in sources if len(sources) > 1}
+    again |= {"with many more rows": more_rows()} if has_more_rows() else {}
+    lines += ["## All of them again", "", "| | Right answer | No answer | Wrong answer |", "|---|---|---|---|"]
     unnoticed = []
-    for gone in [s["id"] for s in config.WORKSPACE["source"]]:
-        with without(gone):
-            some = run(questions)
+    for how, changed in again.items():
+        with changed:
+            some = run(with_known(questions))
         wrong = wrong_answers(some)
         answers = sum(r["answer"]["status"] in ANSWERED for r in some)
-        lines.append(f"| {gone} | {answers - len(wrong)} | {len(some) - answers} | {len(wrong)} |")
-        print(
-            f"\nWithout {gone}: {answers - len(wrong)} right answers, {len(some) - answers} without an answer, {len(wrong)} wrong"
-        )
-        unnoticed += [f"### The wrong ones without {gone}", "", *table(wrong)]
-    config.ROOT.joinpath("results").mkdir(exist_ok=True)
-    (config.ROOT / "results" / "answers.md").write_text("\n".join([*lines, "", *unnoticed]))
+        lines.append(f"| {how} | {answers - len(wrong)} | {len(some) - answers} | {len(wrong)} |")
+        print(f"\n{how}: {answers - len(wrong)} right answers, {len(some) - answers} without an answer, {len(wrong)} wrong")
+        unnoticed += [f"### The wrong ones {how}", "", *table(wrong)]
+    config.HOME.joinpath("results").mkdir(exist_ok=True)
+    (config.HOME / "results" / "answers.md").write_text("\n".join([*lines, "", *unnoticed]))

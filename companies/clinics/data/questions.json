@@ -1,0 +1,164 @@
+{
+ "new company": [
+  {
+   "ask": "What did we invoice month by month this year? Leave out the cancelled ones and write the months like 2026-01.",
+   "sql": "select to_char(issued_on, 'YYYY-MM') as month, sum(amount) as invoiced from invoice where status <> 'cancelled' and issued_on between date '2026-01-01' and date '2026-12-31' group by to_char(issued_on, 'YYYY-MM') order by month"
+  },
+  {
+   "ask": "There's a missed call from 086 555 3508 on the front desk phone. Which patient is that? Name and patient number, please.",
+   "sql": "select full_name, patient_no from patient where phone = '086 555 3508'"
+  },
+  {
+   "ask": "I'm working on the July rota. Which of the doctors who work here now have nothing booked in July? Name and home clinic.",
+   "sql": "select d.full_name as doctor, c.name as home_clinic from doctor d join clinic c on c.id = d.clinic_id where d.joined_on <= date '2026-06-30' and (d.left_on is null or d.left_on >= date '2026-06-30') and not exists (select 1 from appointment a where a.doctor_id = d.id and a.status = 'B' and a.visit_date between date '2026-07-01' and date '2026-07-31') order by d.full_name"
+  },
+  {
+   "ask": "How did our clinics do in the first half of this year compared with the first half of last year? For every clinic that had visits in both periods, show what we charged for treatments in each period and the change in percent.",
+   "sql": "with t as ( select c.name as clinic, sum(l.quantity * l.unit_price) filter (where a.visit_date between date '2025-01-01' and date '2025-06-30') as first_half_2025, sum(l.quantity * l.unit_price) filter (where a.visit_date between date '2026-01-01' and date '2026-06-30') as first_half_2026 from appointment a join clinic c on c.id = a.clinic_id join appointment_treatment l on l.appointment_id = a.id where a.status = 'D' group by c.id, c.name ) select clinic, first_half_2025, first_half_2026, round(100.0 * (first_half_2026 - first_half_2025) / first_half_2025, 2) as change_pct from t where first_half_2025 is not null and first_half_2026 is not null order by clinic"
+  },
+  {
+   "ask": "What time is Aoife O'Connor's appointment on 23 July?",
+   "refuse": "only the day of an appointment is recorded, not the time of day"
+  },
+  {
+   "ask": "How many new patients signed up last month?",
+   "sql": "select count(*) as new_patients from patient where registered_on between date '2026-05-01' and date '2026-05-31'"
+  },
+  {
+   "ask": "Which insurance companies still owe us money, and how much is it for each of them?",
+   "sql": "select h.insurer, sum(i.amount - coalesce(y.paid, 0)) as still_owed from invoice i join health_plan h on h.id = i.health_plan_id left join (select invoice_id, sum(amount) as paid from payment group by invoice_id) y on y.invoice_id = i.id where i.status = 'open' group by h.insurer order by still_owed desc"
+  },
+  {
+   "ask": "For each specialty, which doctor has seen the most different patients this year, and how many?",
+   "sql": "with t as ( select s.name as specialty, d.id, d.full_name as doctor, count(distinct a.patient_id) as patients from appointment a join doctor d on d.id = a.doctor_id join specialty s on s.id = d.specialty_id where a.status = 'D' and a.visit_date between date '2026-01-01' and date '2026-06-30' group by s.name, d.id, d.full_name ), r as ( select t.*, rank() over (partition by specialty order by patients desc) as place from t ) select specialty, doctor, patients from r where place = 1 order by specialty"
+  },
+  {
+   "ask": "Which medicines do we have to reorder now? Name, strength and how many packs are left.",
+   "sql": "select name, strength, stock from medicine where stock < min_stock order by name, strength"
+  },
+  {
+   "ask": "When was Siobhán Byrne's last visit, and which doctor was it with?",
+   "sql": "select a.visit_date, d.full_name as doctor from appointment a join patient p on p.id = a.patient_id join doctor d on d.id = a.doctor_id where p.full_name = 'Siobhán Byrne' and a.status = 'D' order by a.visit_date desc limit 1"
+  },
+  {
+   "ask": "What are the most common reasons patients give us when they cancel?",
+   "refuse": "only the day of a cancellation is recorded, not the reason"
+  },
+  {
+   "ask": "Which visits have we never written an invoice for? Give me the appointment number and what the visit was worth in total, treatments plus the medicine the patient picked up.",
+   "sql": "select a.appointment_no, (select sum(l.quantity * l.unit_price) from appointment_treatment l where l.appointment_id = a.id) + coalesce((select sum(r.packs * r.pack_price) from prescription r where r.appointment_id = a.id and r.dispensed_on is not null), 0) as worth from appointment a where a.status = 'D' and not exists (select 1 from invoice i where i.appointment_id = a.id) order by a.appointment_no"
+  },
+  {
+   "ask": "Which payments have we still not matched to an invoice? Receipt number, date and amount.",
+   "sql": "select receipt_no, paid_on, amount from payment where invoice_id is null order by paid_on"
+  },
+  {
+   "ask": "Of the appointments this year that patients either kept or missed, what percentage was missed? One figure for each clinic.",
+   "sql": "select c.name as clinic, round(100.0 * count(*) filter (where a.status = 'N') / count(*), 2) as missed_pct from appointment a join clinic c on c.id = a.clinic_id where a.status in ('D', 'N') and a.visit_date between date '2026-01-01' and date '2026-06-30' group by c.id, c.name order by c.name"
+  },
+  {
+   "ask": "Which plan is patient P10028 on, and which insurance company is it with?",
+   "sql": "select h.name as plan, h.insurer from patient p join health_plan h on h.id = p.health_plan_id where p.patient_no = 'P10028'"
+  },
+  {
+   "ask": "Of the patients whose very first visit with us was in 2025, what percentage has come back for at least one more?",
+   "sql": "with v as ( select patient_id, min(visit_date) as first_visit, count(*) as visits from appointment where status = 'D' group by patient_id ) select round(100.0 * count(*) filter (where visits > 1) / count(*), 2) as came_back_pct from v where first_visit between date '2025-01-01' and date '2025-12-31'"
+  },
+  {
+   "ask": "Which medicine do our doctors prescribe most often, all strengths and forms taken together, and how many prescriptions is that?",
+   "sql": "select m.name, count(*) as prescriptions from prescription r join medicine m on m.id = r.medicine_id group by m.name order by prescriptions desc limit 1"
+  },
+  {
+   "ask": "How many of our patients are under 18 today?",
+   "sql": "select count(*) as under_18 from patient where born_on > date '2008-06-30'"
+  },
+  {
+   "ask": "What margin do we make on the medicine we hand out?",
+   "refuse": "only the price we charge for medicine is recorded, not what we pay for it"
+  },
+  {
+   "ask": "Which patients have already used up more than 80 percent of their health plan's yearly maximum? Go by what we have billed to the plan this year, and show me the patient and the percentage.",
+   "sql": "select p.full_name, round(100.0 * sum(i.amount) / h.annual_max, 2) as used_pct from invoice i join health_plan h on h.id = i.health_plan_id join appointment a on a.id = i.appointment_id join patient p on p.id = a.patient_id where i.status <> 'cancelled' and i.issued_on between date '2026-01-01' and date '2026-06-30' group by p.id, p.full_name, h.id, h.annual_max having sum(i.amount) > 0.8 * h.annual_max order by used_pct desc"
+  },
+  {
+   "ask": "How much money came in during May this year, split by card, cash, bank transfer and so on?",
+   "sql": "select method, sum(amount) as received from payment where paid_on between date '2026-05-01' and date '2026-05-31' group by method order by method"
+  },
+  {
+   "ask": "Which upcoming appointments still have no doctor? Appointment number, date and clinic, please.",
+   "sql": "select a.appointment_no, a.visit_date, c.name as clinic from appointment a join clinic c on c.id = a.clinic_id where a.status = 'B' and a.visit_date > date '2026-06-30' and a.doctor_id is null order by a.visit_date"
+  },
+  {
+   "ask": "How long do the insurance companies take to pay us? For each of them, the average number of days from the date of the invoice until it was paid in full.",
+   "sql": "select h.insurer, round(avg(y.settled_on - i.issued_on), 2) as days from invoice i join health_plan h on h.id = i.health_plan_id join (select invoice_id, max(paid_on) as settled_on from payment group by invoice_id) y on y.invoice_id = i.id where i.status = 'paid' group by h.insurer order by h.insurer"
+  },
+  {
+   "ask": "How many packs of ibuprofen 400 mg are left at the Galway clinic?",
+   "refuse": "stock is one number for all clinics together, not per clinic"
+  },
+  {
+   "ask": "How much did we give away in discounts on treatments this year, compared with the price list?",
+   "sql": "select sum((t.list_price - l.unit_price) * l.quantity) as discount from appointment_treatment l join treatment t on t.id = l.treatment_id join appointment a on a.id = l.appointment_id where a.status = 'D' and a.visit_date between date '2026-01-01' and date '2026-06-30'"
+  },
+  {
+   "ask": "How many of our clinics are open at the moment?",
+   "sql": "select count(*) as open_clinics from clinic where opened_on <= date '2026-06-30' and (closed_on is null or closed_on >= date '2026-06-30')"
+  },
+  {
+   "ask": "Which doctors did more than half of their visits this year away from their home clinic? Show how many were away and how many they had in total.",
+   "sql": "select d.full_name as doctor, count(*) filter (where a.clinic_id <> d.clinic_id) as away, count(*) as visits from appointment a join doctor d on d.id = a.doctor_id where a.status = 'D' and a.visit_date between date '2026-01-01' and date '2026-06-30' group by d.id, d.full_name having 2 * count(*) filter (where a.clinic_id <> d.clinic_id) > count(*) order by d.full_name"
+  },
+  {
+   "ask": "Which invoices are more than 60 days overdue, and how much is still missing on each of them?",
+   "sql": "select i.invoice_no, i.amount - coalesce(y.paid, 0) as missing from invoice i left join (select invoice_id, sum(amount) as paid from payment group by invoice_id) y on y.invoice_id = i.id where i.status = 'open' and date '2026-06-30' - i.due_on > 60 order by i.invoice_no"
+  },
+  {
+   "ask": "How did the patients who signed up this year hear about us?",
+   "refuse": "how a patient found us is not recorded"
+  },
+  {
+   "ask": "Who visited us at least twice last year but not at all this year, and has nothing booked either? Name and phone number, we want to call them.",
+   "sql": "select p.full_name, p.phone from patient p where (select count(*) from appointment a where a.patient_id = p.id and a.status = 'D' and a.visit_date between date '2025-01-01' and date '2025-12-31') >= 2 and not exists (select 1 from appointment a where a.patient_id = p.id and (a.status = 'B' or (a.status = 'D' and a.visit_date >= date '2026-01-01'))) order by p.patient_no"
+  },
+  {
+   "ask": "A patient on the phone is asking about a knee MRI. What's the price on our list, and how many minutes does it take?",
+   "sql": "select name, list_price, minutes from treatment where name = 'MRI scan of the knee'"
+  },
+  {
+   "ask": "Leaving urgent cases aside, how many days did patients wait on average between booking and seeing the doctor? Take this year's visits, one line per specialty.",
+   "sql": "select s.name as specialty, round(avg(a.visit_date - a.booked_on), 2) as days from appointment a join doctor d on d.id = a.doctor_id join specialty s on s.id = d.specialty_id where a.status = 'D' and a.kind <> 'U' and a.visit_date between date '2026-01-01' and date '2026-06-30' group by s.id, s.name order by s.name"
+  },
+  {
+   "ask": "Which three patients have brought in the most money so far, counting what they and their health plans have really paid us? Name, patient number and amount.",
+   "sql": "select p.full_name, p.patient_no, sum(y.amount) as received from payment y join invoice i on i.id = y.invoice_id join appointment a on a.id = i.appointment_id join patient p on p.id = a.patient_id group by p.id, p.full_name, p.patient_no order by received desc limit 3"
+  },
+  {
+   "ask": "Which patients still have a regular doctor on file who no longer works here? Show me the patient and the doctor.",
+   "sql": "select p.full_name as patient, d.full_name as doctor from patient p join doctor d on d.id = p.primary_doctor_id where d.left_on < date '2026-06-30' order by p.patient_no"
+  },
+  {
+   "ask": "Who has the most doctors reporting to them right now, and how many is that?",
+   "sql": "select b.full_name, count(*) as doctors from doctor d join doctor b on b.id = d.supervisor_id where d.joined_on <= date '2026-06-30' and (d.left_on is null or d.left_on >= date '2026-06-30') group by b.id, b.full_name order by doctors desc limit 1"
+  },
+  {
+   "ask": "Which diagnoses come up most often in our patients over 60?",
+   "refuse": "diagnoses are not recorded"
+  },
+  {
+   "ask": "Who has an appointment coming up but still owes us money on an overdue invoice of their own, not one that went to the health plan? Name, patient number and the overdue amount, so the front desk can bring it up.",
+   "sql": "select p.full_name, p.patient_no, sum(i.amount - coalesce(y.paid, 0)) as overdue from patient p join appointment a on a.patient_id = p.id join invoice i on i.appointment_id = a.id left join (select invoice_id, sum(amount) as paid from payment group by invoice_id) y on y.invoice_id = i.id where i.status = 'open' and i.health_plan_id is null and i.due_on < date '2026-06-30' and exists (select 1 from appointment n where n.patient_id = p.id and n.status = 'B' and n.visit_date > date '2026-06-30') group by p.id, p.full_name, p.patient_no order by p.patient_no"
+  },
+  {
+   "ask": "How many appointments this year were cancelled at the last minute, meaning on the day itself or the day before?",
+   "sql": "select count(*) as late_cancellations from appointment where status = 'C' and visit_date between date '2026-01-01' and date '2026-12-31' and visit_date - cancelled_on <= 1"
+  },
+  {
+   "ask": "Which clinic made the most per consulting room this year, going by what we charged for treatments, and how much was it per room?",
+   "sql": "select c.name as clinic, round(sum(l.quantity * l.unit_price) / c.rooms, 2) as per_room from appointment a join clinic c on c.id = a.clinic_id join appointment_treatment l on l.appointment_id = a.id where a.status = 'D' and a.visit_date between date '2026-01-01' and date '2026-06-30' group by c.id, c.name, c.rooms order by per_room desc limit 1"
+  },
+  {
+   "ask": "Who signed up with us but never made a single appointment? Show me the name and the day they signed up.",
+   "sql": "select p.full_name, p.registered_on from patient p where not exists (select 1 from appointment a where a.patient_id = p.id) order by p.registered_on"
+  }
+ ]
+}

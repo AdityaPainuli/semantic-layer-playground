@@ -8,7 +8,9 @@ disagree on it, or a period lies only partly in the time asked for. Those record
 """
 
 import time
+from datetime import date, timedelta
 
+from semlayer.audit.steps import READ, note, step
 from semlayer.packs.mapping import address, target
 from semlayer.values import PARTS, last4_sql, name_sql, norm, norm_sql, parse
 
@@ -32,8 +34,9 @@ class Source:
 
     m is the mapping without the words that are paused, "whole" is all of it."""
 
-    def __init__(self, id, m, run, place, trust, whole=None):
+    def __init__(self, id, m, run, place, trust, whole=None, live=False):
         self.id, self.m, self.run, self.place, self.trust, self.whole = id, m, run, place, trust, whole or m
+        self.live = live  # a database: what is not in there is nowhere
 
 
 # ---------- one query ----------
@@ -49,7 +52,8 @@ def build_sql(domain, m, alias, words, filters, must=()):
             parent, record = follow(path[:-1]), alias
             for ref in path[:-1]:
                 record = target(m["records"][record]["links"][ref])
-            link, names[path] = m["records"][record]["links"][path[-1]], "_".join(path)
+            link, name = m["records"][record]["links"][path[-1]], "_".join(path)
+            names[path] = name if name not in names.values() else f"{name} {len(names)}"  # a link may be called like its table
             on = " and ".join(f"{q(names[path])}.{q(theirs)} = {q(parent)}.{q(ours)}" for ours, theirs in link["on"].items())
             joins.append(f"left join {m_table(m, link['to'])} {q(names[path])} on {on}")
         return names[path]
@@ -66,7 +70,12 @@ def build_sql(domain, m, alias, words, filters, must=()):
         before = len(tests)
         codes = m["tables"][record].get("codes", {}).get(word.rpartition(".")[2])
         kind = domain.type_of(m["records"][alias]["class"], word)
-        if op in SYMBOL:
+        if isinstance(value, date) and op in ("after", "to") and value.year < 9000:
+            tests.append(
+                f"{place} {'>=' if op == 'after' else '<'} %s"
+            )  # with a time of day, the last day goes on until midnight
+            params.append(value + timedelta(days=1))
+        elif op in SYMBOL:
             tests.append(f"{place} {SYMBOL[op]} %s")
             params.append(value)
         elif op == "from" or op == "to":
@@ -85,7 +94,7 @@ def build_sql(domain, m, alias, words, filters, must=()):
                     params.append(value)
                     value = known
             elif kind in ("date", "money", "decimal", "int", "bool"):
-                tests.append(f"{place} = any(%s)")
+                tests.append(f"{place}{'::date' if kind == 'date' else ''} = any(%s)")
             else:
                 form = {"masked_ref": last4_sql, "person_name": name_sql}.get(kind, norm_sql)
                 tests.append(f"{form(place)} = any(%s)")
@@ -112,9 +121,10 @@ def m_table(m, alias):
 class World:
     """The records one question needs, from every source, each real thing once."""
 
-    def __init__(self, domain, sources, locale=None):
+    def __init__(self, domain, sources, locale=None, whole=True):
         self.domain, self.sources, self.locale = domain, sources, locale or {}
         self.known, self.log, self.lost, self.asked, self.unread = {}, [], {}, {}, {}
+        self.whole = whole  # not if a source of the workspace is not connected yet: nobody knows what it holds
 
     # ---------- reading ----------
 
@@ -136,7 +146,9 @@ class World:
         own = [s for w in words if w not in domain.refs(cls) for s in domain.spell(cls, w)]
         here = list(dict.fromkeys(w for w in [*own, *keys] if address(m, alias, w)))
         usable, sharp = ([f for f in self.plain(cls, some) if address(m, alias, f[0])] for some in (filters, must))
-        rows = self.once(source, cls, *build_sql(domain, m, alias, here, usable, sharp))
+        query = build_sql(domain, m, alias, here, usable, sharp)
+        # A number or a day can stand in a column of texts. The database cannot compare it then, but code can.
+        rows = self.once(source, cls, *query, build_sql(domain, m, alias, here, (), sharp) if usable else None)
         codes = m["tables"][alias].get("codes", {})
         out = []
         for row in rows:
@@ -158,15 +170,19 @@ class World:
     def not_read(self, source, cls, word):
         self.unread[source, f"{cls}.{word}"] = self.unread.get((source, f"{cls}.{word}"), 0) + 1
 
-    def once(self, source, cls, query, params):
+    def once(self, source, cls, query, params, otherwise=None):
         """Runs a query. One question often needs the same rows twice, they are only read the first time."""
         same = (source.id, query, repr(params))
         if same in self.asked:
             return self.asked[same]
         started = time.time()
         try:
-            rows = source.run(query, params)
+            with step(f"read {source.id}", READ, about=cls, sql=query, values=params):
+                rows = source.run(query, params)
+                note(rows=len(rows))
         except Exception as error:  # a source that is down must not look like a source with no records
+            if otherwise and (getattr(error, "sqlstate", None) or "")[:2] in ("22", "42"):
+                return self.once(source, cls, *otherwise)
             self.lost[source.id] = f"{type(error).__name__}: {error}".splitlines()[0]
             return []
         took = round(1000 * (time.time() - started))

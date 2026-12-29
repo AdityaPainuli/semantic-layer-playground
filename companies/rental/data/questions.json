@@ -1,0 +1,260 @@
+{
+ "practice": [
+  {
+   "ask": "Marit Dekker left a helmet at the counter. What phone number do we have for this customer?",
+   "sql": "select phone from customer where full_name = 'Marit Dekker'"
+  },
+  {
+   "ask": "Who still has bikes that should be back by now? I need the rental number, name, phone number and how many days over they are.",
+   "sql": "select r.rental_no, c.full_name, c.phone, date '2026-09-14' - r.due_on as days_over from rental r join customer c on c.id = r.customer_id where r.status = 'O' and r.due_on < date '2026-09-14' order by days_over desc"
+  },
+  {
+   "ask": "Which rentals are back but still not fully paid? Rental number, customer and the amount that is open, biggest first.",
+   "sql": "select r.rental_no, c.full_name, i.charged - coalesce(p.paid, 0) as still_open from rental r join customer c on c.id = r.customer_id join (select rental_id, sum(charge) as charged from rental_item group by rental_id) i on i.rental_id = r.id left join (select rental_id, sum(case when kind = 'R' then -amount else amount end) as paid from payment group by rental_id) p on p.rental_id = r.id where r.status = 'C' and i.charged > coalesce(p.paid, 0) order by still_open desc"
+  },
+  {
+   "ask": "Which parts do we have to order again? Part number, name and how many we have left.",
+   "sql": "select part_no, name, in_stock from part where in_stock <= reorder_level order by part_no"
+  },
+  {
+   "ask": "How much did we earn from late fees this year?",
+   "refuse": "late fees are not recorded, only the day the bikes were due and the day they came back"
+  },
+  {
+   "ask": "What percentage of the rentals that came back this year came back late?",
+   "sql": "select round(100.0 * count(*) filter (where returned_on > due_on) / count(*), 2) as late_percent from rental where returned_on >= date '2026-01-01'"
+  },
+  {
+   "ask": "I am planning the van tours. For each station that is open today, how many bikes went out from there last month and how many were brought back to it?",
+   "sql": "select s.name, (select count(*) from rental r join rental_item i on i.rental_id = r.id where r.pickup_station_id = s.id and r.status in ('O', 'C') and r.pickup_on >= date '2026-08-01' and r.pickup_on < date '2026-09-01') as went_out, (select count(*) from rental r join rental_item i on i.rental_id = r.id where r.return_station_id = s.id and r.returned_on >= date '2026-08-01' and r.returned_on < date '2026-09-01') as brought_back from station s where s.opened_on <= date '2026-09-14' and (s.closed_on is null or s.closed_on >= date '2026-09-14') order by s.name"
+  },
+  {
+   "ask": "Who runs the Harbour station?",
+   "sql": "select e.full_name from station s join employee e on e.id = s.manager_id where s.name = 'Harbour'"
+  },
+  {
+   "ask": "How many memberships are running today on each plan, and what do they bring in per month?",
+   "sql": "select plan, count(*) as running, sum(monthly_fee) as per_month from membership where started_on <= date '2026-09-14' and (ended_on is null or ended_on >= date '2026-09-14') group by plan order by plan"
+  },
+  {
+   "ask": "Which five bikes lost us the most money this year? Take labour and parts for the repairs finished this year, minus what we charged for the bike on rentals picked up this year. Bike number and loss.",
+   "sql": "with labour as (select bike_id, sum(labour_cost) as cost from repair_order where finished_on >= date '2026-01-01' group by bike_id), parts as (select o.bike_id, sum(p.qty * p.unit_cost) as cost from repair_order o join repair_part p on p.order_id = o.id where o.finished_on >= date '2026-01-01' group by o.bike_id), earned as (select i.bike_id, sum(i.charge) as amount from rental r join rental_item i on i.rental_id = r.id where r.status in ('O', 'C') and r.pickup_on >= date '2026-01-01' group by i.bike_id) select b.bike_no, coalesce(l.cost, 0) + coalesce(p.cost, 0) - coalesce(e.amount, 0) as loss from bike b left join labour l on l.bike_id = b.id left join parts p on p.bike_id = b.id left join earned e on e.bike_id = b.id order by loss desc limit 5"
+  },
+  {
+   "ask": "How many bikes are in the workshop right now?",
+   "sql": "select count(*) as bikes from bike where status = 'W'"
+  },
+  {
+   "ask": "How much money came in last month for each way of paying, after taking off refunds?",
+   "sql": "select method, sum(case when kind = 'R' then -amount else amount end) as net from payment where paid_on >= date '2026-08-01' and paid_on < date '2026-09-01' group by method order by method"
+  },
+  {
+   "ask": "Which bikes were reported broken again within 30 days after a repair was finished?",
+   "sql": "select distinct b.bike_no from repair_order a join repair_order z on z.bike_id = a.bike_id and z.reported_on > a.finished_on and z.reported_on <= a.finished_on + 30 join bike b on b.id = a.bike_id order by b.bike_no"
+  },
+  {
+   "ask": "What is the most common reason customers give for cancelling a booking?",
+   "refuse": "the reason for a cancellation is not recorded, only the day of it"
+  },
+  {
+   "ask": "When does rental R-26063 have to be back, and which station did it go out from?",
+   "sql": "select r.due_on, s.name from rental r join station s on s.id = r.pickup_station_id where r.rental_no = 'R-26063'"
+  },
+  {
+   "ask": "Which bikes have never been out with a customer? Leave out the retired ones.",
+   "sql": "select b.bike_no from bike b where b.status <> 'X' and not exists (select 1 from rental_item i join rental r on r.id = i.rental_id where i.bike_id = b.id and r.status in ('O', 'C')) order by b.bike_no"
+  },
+  {
+   "ask": "Which customers have a running membership but have not picked up a bike since the start of June? Customer number and name, so I can write to them.",
+   "sql": "select c.customer_no, c.full_name from customer c where exists (select 1 from membership m where m.customer_id = c.id and m.started_on <= date '2026-09-14' and (m.ended_on is null or m.ended_on >= date '2026-09-14')) and not exists (select 1 from rental r where r.customer_id = c.id and r.status in ('O', 'C') and r.pickup_on >= date '2026-06-01') order by c.customer_no"
+  },
+  {
+   "ask": "For the books: what is our stock of spare parts worth at cost price?",
+   "sql": "select sum(in_stock * unit_cost) as stock_value from part"
+  },
+  {
+   "ask": "Which members are behind with their monthly fee?",
+   "refuse": "payments of membership fees are not recorded, every payment on file belongs to a rental"
+  },
+  {
+   "ask": "What do we charge for a rental on average, members compared with day guests? Take all rentals picked up this year.",
+   "sql": "select t.tariff, round(avg(t.charged), 2) as average_charge from (select r.id, r.tariff, sum(i.charge) as charged from rental r join rental_item i on i.rental_id = r.id where r.status in ('O', 'C') and r.pickup_on >= date '2026-01-01' group by r.id, r.tariff) t group by t.tariff order by t.tariff"
+  },
+  {
+   "ask": "How did the second quarter go compared with the same quarter last year? I want what we charged for the rentals picked up in each, and the change in percent.",
+   "sql": "select t.last_year, t.this_year, round(100.0 * (t.this_year - t.last_year) / t.last_year, 2) as change_percent from (select sum(i.charge) filter (where r.pickup_on >= date '2025-04-01' and r.pickup_on < date '2025-07-01') as last_year, sum(i.charge) filter (where r.pickup_on >= date '2026-04-01' and r.pickup_on < date '2026-07-01') as this_year from rental r join rental_item i on i.rental_id = r.id where r.status in ('O', 'C')) t"
+  },
+  {
+   "ask": "Who has left the company since the start of the year, and what was their last day?",
+   "sql": "select full_name, left_on from employee where left_on >= date '2026-01-01' and left_on < date '2026-09-14' order by left_on"
+  },
+  {
+   "ask": "Sanne Hoekstra called about a loose saddle on the last trip. Which bikes did this customer have then? Bike number, brand and model.",
+   "sql": "select b.bike_no, m.maker, m.name from rental_item i join bike b on b.id = i.bike_id join bike_model m on m.id = b.model_id where i.rental_id = (select r.id from rental r join customer c on c.id = r.customer_id where c.full_name = 'Sanne Hoekstra' and r.status in ('O', 'C') order by r.pickup_on desc limit 1) order by b.bike_no"
+  },
+  {
+   "ask": "Which members went straight from one plan to another so far this year, with no break in between? Name, old plan, new plan and the first day of the new one.",
+   "sql": "select c.full_name, a.plan as old_plan, z.plan as new_plan, z.started_on from membership a join membership z on z.customer_id = a.customer_id and z.started_on = a.ended_on + 1 join customer c on c.id = a.customer_id where z.plan <> a.plan and z.started_on >= date '2026-01-01' and z.started_on <= date '2026-09-14' order by z.started_on"
+  },
+  {
+   "ask": "What do members pay per day for an electric cargo bike? Brand, model and price for each one we offer.",
+   "sql": "select maker, name, member_rate from bike_model where category = 'cargo' and electric order by maker, name"
+  },
+  {
+   "ask": "At what time of day do most people pick up their bikes at Central Station?",
+   "refuse": "only the day of a pick-up is recorded, not the time"
+  },
+  {
+   "ask": "Who should we offer a membership? I am looking for customers who picked up bikes at least three times this year and never had a membership. Customer number, name and how many times.",
+   "sql": "select c.customer_no, c.full_name, count(*) as pick_ups from customer c join rental r on r.customer_id = c.id where r.status in ('O', 'C') and r.pickup_on >= date '2026-01-01' and not exists (select 1 from membership m where m.customer_id = c.id) group by c.id, c.customer_no, c.full_name having count(*) >= 3 order by pick_ups desc, c.customer_no"
+  },
+  {
+   "ask": "On which day last month did we have the most bikes out with customers, and how many were out? Count a bike from the day it was picked up to the day it came back, both days included.",
+   "sql": "select g.day::date as day, count(*) as bikes_out from generate_series(date '2026-08-01', date '2026-08-31', interval '1 day') as g(day) join rental r on r.status in ('O', 'C') and r.pickup_on <= g.day and (r.returned_on is null or r.returned_on >= g.day) join rental_item i on i.rental_id = r.id group by g.day order by bikes_out desc limit 1"
+  },
+  {
+   "ask": "How much deposit money are we holding at the moment?",
+   "sql": "select sum(deposit) as deposits from rental where status = 'O'"
+  },
+  {
+   "ask": "How many days does a repair take us on average, from the report until it is finished? Split it by what was broken, and take only repairs finished this year.",
+   "sql": "select fault, round(avg(finished_on - reported_on), 2) as average_days from repair_order where finished_on >= date '2026-01-01' group by fault order by fault"
+  },
+  {
+   "ask": "Do we still owe anybody money for a booking they cancelled? Show me who and how much.",
+   "sql": "select c.full_name, sum(case when p.kind = 'R' then -p.amount else p.amount end) as owed from rental r join customer c on c.id = r.customer_id join payment p on p.rental_id = r.id where r.status = 'X' group by c.id, c.full_name having sum(case when p.kind = 'R' then -p.amount else p.amount end) > 0 order by owed desc"
+  },
+  {
+   "ask": "Who put how many hours into the repairs that were finished in the second quarter of this year?",
+   "sql": "select e.full_name, sum(o.labour_hours) as hours from repair_order o join employee e on e.id = o.mechanic_id where o.finished_on >= date '2026-04-01' and o.finished_on < date '2026-07-01' group by e.id, e.full_name order by hours desc"
+  },
+  {
+   "ask": "What is the best-earning bike model at each station? Take what we charged for the rentals picked up there this year. Station, brand, model and amount.",
+   "sql": "select t.station, t.maker, t.model, t.charged from (select s.name as station, m.maker, m.name as model, sum(i.charge) as charged, rank() over (partition by s.id order by sum(i.charge) desc) as place from rental r join rental_item i on i.rental_id = r.id join bike b on b.id = i.bike_id join bike_model m on m.id = b.model_id join station s on s.id = r.pickup_station_id where r.status in ('O', 'C') and r.pickup_on >= date '2026-01-01' group by s.id, s.name, m.id, m.maker, m.name) t where t.place = 1 order by t.station"
+  },
+  {
+   "ask": "Which parts are already on order with our suppliers, and when will they arrive?",
+   "refuse": "orders placed with suppliers are not recorded, only what is in stock and the level at which to order again"
+  },
+  {
+   "ask": "Are any of the bikes that are booked for the coming weeks stuck in the workshop? Bike number, rental number and pick-up day.",
+   "sql": "select b.bike_no, r.rental_no, r.pickup_on from rental r join rental_item i on i.rental_id = r.id join bike b on b.id = i.bike_id where r.status = 'B' and b.status = 'W' order by r.pickup_on, b.bike_no"
+  },
+  {
+   "ask": "What did we take in each month this year after refunds, with a running total next to it? The month number is enough.",
+   "sql": "select t.month, t.net, sum(t.net) over (order by t.month) as running_total from (select extract(month from paid_on)::int as month, sum(case when kind = 'R' then -amount else amount end) as net from payment where paid_on >= date '2026-01-01' group by 1) t order by t.month"
+  },
+  {
+   "ask": "How many new customers registered last month, and how many of them want our newsletter?",
+   "sql": "select count(*) as new_customers, count(*) filter (where newsletter) as want_newsletter from customer where registered_on >= date '2026-08-01' and registered_on < date '2026-09-01'"
+  },
+  {
+   "ask": "How many of our bikes were stolen this year?",
+   "refuse": "why a bike left the fleet is not recorded, so stolen bikes cannot be told from the other retired ones"
+  },
+  {
+   "ask": "Which three parts did we go through the most in the repairs finished this year? Part number, name and number of pieces.",
+   "sql": "select p.part_no, p.name, sum(x.qty) as pieces from repair_part x join part p on p.id = x.part_id join repair_order o on o.id = x.order_id where o.finished_on >= date '2026-01-01' group by p.id, p.part_no, p.name order by pieces desc limit 3"
+  },
+  {
+   "ask": "How much do we depend on our biggest customers? Of everything we charged for rentals picked up this year, what percentage came from the ten customers with the highest totals?",
+   "sql": "select round(100.0 * sum(t.charged) filter (where t.place <= 10) / sum(t.charged), 2) as top_ten_percent from (select r.customer_id, sum(i.charge) as charged, row_number() over (order by sum(i.charge) desc) as place from rental r join rental_item i on i.rental_id = r.id where r.status in ('O', 'C') and r.pickup_on >= date '2026-01-01' group by r.customer_id) t"
+  },
+  {
+   "ask": "Which bikes cost us more to buy than the average bike? Bike number and price.",
+   "sql": "select bike_no, price_paid from bike where price_paid > (select avg(price_paid) from bike)"
+  },
+  {
+   "ask": "Which customers have rented both a cargo bike and a kids bike?",
+   "sql": "select c.customer_no, c.full_name from customer c where exists (select 1 from rental r join rental_item i on i.rental_id=r.id join bike b on b.id=i.bike_id join bike_model m on m.id=b.model_id where r.customer_id=c.id and r.status in ('O','C') and m.category='cargo') and exists (select 1 from rental r join rental_item i on i.rental_id=r.id join bike b on b.id=i.bike_id join bike_model m on m.id=b.model_id where r.customer_id=c.id and r.status in ('O','C') and m.category='kids')"
+  },
+  {
+   "ask": "Which customers have rented a cargo bike but never a city bike?",
+   "sql": "select c.customer_no, c.full_name from customer c where exists (select 1 from rental r join rental_item i on i.rental_id=r.id join bike b on b.id=i.bike_id join bike_model m on m.id=b.model_id where r.customer_id=c.id and r.status in ('O','C') and m.category='cargo') and not exists (select 1 from rental r join rental_item i on i.rental_id=r.id join bike b on b.id=i.bike_id join bike_model m on m.id=b.model_id where r.customer_id=c.id and r.status in ('O','C') and m.category='city')"
+  },
+  {
+   "ask": "How many different customers picked up a bike this year?",
+   "sql": "select count(distinct customer_id) from rental where status in ('O','C') and pickup_on between '2026-01-01' and date '2026-09-14'"
+  },
+  {
+   "ask": "When did each station hand out its first bike?",
+   "sql": "select s.name, min(r.pickup_on) from station s join rental r on r.pickup_station_id=s.id where r.status in ('O','C') group by 1"
+  },
+  {
+   "ask": "On which weekday do most people pick up their bikes, and how many rentals is that?",
+   "sql": "select trim(to_char(pickup_on,'Day')), count(*) from rental where status in ('O','C') group by 1 order by 2 desc limit 1"
+  },
+  {
+   "ask": "What percentage of bookings gets cancelled? Split it by how they were booked.",
+   "sql": "select channel, 100.0*count(*) filter (where status='X')/count(*) from rental group by 1"
+  },
+  {
+   "ask": "What were the last three rentals of Ruben Smit? Rental number, pick-up day and what we charged for each.",
+   "sql": "select r.rental_no, r.pickup_on, sum(i.charge) from rental r join customer c on c.id=r.customer_id join rental_item i on i.rental_id=r.id where c.full_name='Ruben Smit' and r.status in ('O','C') group by 1,2 order by 2 desc limit 3"
+  },
+  {
+   "ask": "How many rentals did each of our counter people hand out last month? Only those who still work here, also the ones with none.",
+   "sql": "select e.full_name, count(r.id) from employee e left join rental r on r.handed_out_by=e.id and r.status in ('O','C') and r.pickup_on between '2026-08-01' and '2026-08-31' where e.job='counter' and (e.left_on is null or e.left_on >= date '2026-09-14') group by e.id, 1"
+  },
+  {
+   "ask": "What did we pay for a bike on average in each category, and how many did we buy?",
+   "sql": "select m.category, avg(b.price_paid), count(*) from bike b join bike_model m on m.id=b.model_id group by 1"
+  },
+  {
+   "ask": "Which repairs are not finished yet, and how many days ago were they reported?",
+   "sql": "select order_no, date '2026-09-14' - reported_on from repair_order where finished_on is null"
+  },
+  {
+   "ask": "Who is our best customer in each country? Go by what we charged them for the rentals they picked up.",
+   "sql": "select country, full_name, total from (select case c.country when 'NL' then 'Netherlands' when 'DE' then 'Germany' when 'BE' then 'Belgium' when 'FR' then 'France' when 'GB' then 'United Kingdom' when 'DK' then 'Denmark' when 'ES' then 'Spain' else 'United States' end country, c.full_name, sum(i.charge) total, rank() over (partition by c.country order by sum(i.charge) desc) k from customer c join rental r on r.customer_id=c.id join rental_item i on i.rental_id=r.id where r.status in ('O','C') group by c.id, 1, 2) x where k=1"
+  },
+  {
+   "ask": "How many customers have picked up bikes more than three times?",
+   "sql": "select count(*) from (select customer_id from rental where status in ('O','C') group by 1 having count(*)>3) x"
+  },
+  {
+   "ask": "Which memberships did the station sell that is closed now? Customer and plan.",
+   "sql": "select c.full_name, m.plan from membership m join customer c on c.id=m.customer_id join station s on s.id=m.sold_at_id where s.closed_on < date '2026-09-14'"
+  },
+  {
+   "ask": "Which parts have we never used in a repair?",
+   "sql": "select part_no, name from part p where not exists (select 1 from repair_part x where x.part_id=p.id)"
+  },
+  {
+   "ask": "For every bike model: how many are standing ready and how many are out with customers right now?",
+   "sql": "select m.maker, m.name, count(*) filter (where b.status='A'), count(*) filter (where b.status='R') from bike_model m left join bike b on b.model_id=m.id group by m.id,1,2"
+  },
+  {
+   "ask": "What percentage of our customers in each country has a running membership?",
+   "sql": "select case c.country when 'NL' then 'Netherlands' when 'DE' then 'Germany' when 'BE' then 'Belgium' when 'FR' then 'France' when 'GB' then 'United Kingdom' when 'DK' then 'Denmark' when 'ES' then 'Spain' else 'United States' end, 100.0*count(*) filter (where exists (select 1 from membership m where m.customer_id=c.id and m.started_on <= date '2026-09-14' and (m.ended_on is null or m.ended_on >= date '2026-09-14')))/count(*) from customer c group by 1"
+  },
+  {
+   "ask": "Which station gets the largest share of its bikes back late? Take the rentals returned there this year.",
+   "sql": "select s.name, 100.0*count(*) filter (where r.returned_on>r.due_on)/count(*) p from rental r join station s on s.id=r.return_station_id where r.returned_on between '2026-01-01' and date '2026-09-14' group by 1 order by 2 desc limit 1"
+  },
+  {
+   "ask": "How many bikes are on a rental on average?",
+   "sql": "select avg(n) from (select r.id, count(i.id) n from rental r left join rental_item i on i.rental_id=r.id where r.status in ('O','C') group by 1) x"
+  },
+  {
+   "ask": "Compare June, July and August of this year: how many rentals were picked up and what did we charge for them?",
+   "sql": "select extract(month from r.pickup_on)::int, count(distinct r.id), sum(i.charge) from rental r join rental_item i on i.rental_id=r.id where r.status in ('O','C') and r.pickup_on between '2026-06-01' and '2026-08-31' group by 1"
+  },
+  {
+   "ask": "Which bikes came into the workshop more than once with the same problem? Bike number, problem and how often.",
+   "sql": "select b.bike_no, o.fault, count(*) from repair_order o join bike b on b.id=o.bike_id group by 1,2 having count(*)>1"
+  },
+  {
+   "ask": "How many kilometres did our bikes do last month?",
+   "refuse": "no word for it"
+  },
+  {
+   "ask": "What is the average age of our customers?",
+   "refuse": "no word for it"
+  },
+  {
+   "ask": "Which customers complained about their bike this year?",
+   "refuse": "no word for it"
+  }
+ ]
+}

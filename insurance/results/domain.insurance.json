@@ -1,0 +1,431 @@
+{
+  "schema": "semlayer.pack/v1",
+  "kind": "domain",
+  "id": "insurance",
+  "version": "1.0.0",
+  "title": "Insurance",
+  "description": "What the words mean. Holds no table, column or label.",
+  "body": {
+    "classes": {
+      "Claim": {
+        "refs": {
+          "catastrophe": {
+            "relation": "CLAIM_CATASTROPHE"
+          }
+        },
+        "fields": {
+          "open_date": {
+            "type": "date",
+            "description": "The day the claim was opened; together with the close date it shows the span the claim was being handled."
+          },
+          "close_date": {
+            "type": "date",
+            "description": "The day the claim was closed; together with the open date it shows the span the claim was being handled."
+          },
+          "claim_number": {
+            "type": "string",
+            "required": true,
+            "description": "The company's own reference number for this claim."
+          },
+          "canonical_claim_number": {
+            "type": "string",
+            "derived": {
+              "fn": "alias_canonical@1",
+              "args": [
+                {
+                  "path": "claim_number"
+                }
+              ]
+            }
+          }
+        },
+        "identity": {
+          "key": [
+            "canonical_claim_number"
+          ]
+        },
+        "description": "A single insurance claim filed against an insurable object."
+      },
+      "Policy": {
+        "refs": {},
+        "fields": {
+          "policy_number": {
+            "type": "string",
+            "required": true,
+            "description": "The reference number printed on the policy that identifies it to the customer and the company."
+          },
+          "policy_period": {
+            "type": "period",
+            "description": "The first day the policy is in force, together with the expiration date showing the last day it is in force."
+          },
+          "canonical_policy_number": {
+            "type": "string",
+            "derived": {
+              "fn": "alias_canonical@1",
+              "args": [
+                {
+                  "path": "policy_number"
+                }
+              ]
+            }
+          }
+        },
+        "identity": {
+          "key": [
+            "canonical_policy_number"
+          ]
+        },
+        "description": "An insurance policy issued to a customer for a defined term."
+      },
+      "Premium": {
+        "refs": {
+          "premium": {
+            "relation": "PREMIUM_PREMIUM"
+          }
+        },
+        "fields": {},
+        "identity": {
+          "key": [
+            "premium"
+          ]
+        },
+        "description": "A policy amount designated as a premium."
+      },
+      "Catastrophe": {
+        "refs": {},
+        "fields": {
+          "catastrophe_name": {
+            "type": "string",
+            "required": true,
+            "description": "The plain-language name of the catastrophe event the company tracks."
+          },
+          "canonical_catastrophe_name": {
+            "type": "string",
+            "derived": {
+              "fn": "alias_canonical@1",
+              "args": [
+                {
+                  "path": "catastrophe_name"
+                }
+              ]
+            }
+          }
+        },
+        "identity": {
+          "key": [
+            "canonical_catastrophe_name"
+          ]
+        },
+        "description": "A named catastrophe event type tracked by the company."
+      },
+      "ClaimAmount": {
+        "refs": {
+          "claim": {
+            "relation": "CLAIMAMOUNT_CLAIM"
+          }
+        },
+        "fields": {
+          "row_number": {
+            "type": "string",
+            "required": true,
+            "description": "Internal number for this row; it carries no business meaning."
+          },
+          "claim_amount": {
+            "type": "money",
+            "description": "The dollar value recorded for this claim amount."
+          },
+          "canonical_row_number": {
+            "type": "string",
+            "derived": {
+              "fn": "alias_canonical@1",
+              "args": [
+                {
+                  "path": "row_number"
+                }
+              ]
+            }
+          }
+        },
+        "identity": {
+          "key": [
+            "canonical_row_number"
+          ]
+        },
+        "description": "A specific dollar amount associated with a claim, categorized by type."
+      },
+      "LossPayment": {
+        "refs": {
+          "claim_amount": {
+            "relation": "LOSSPAYMENT_CLAIM_AMOUNT"
+          }
+        },
+        "fields": {},
+        "identity": {
+          "key": [
+            "claim_amount"
+          ]
+        },
+        "description": "A claim amount designated as a loss payment."
+      },
+      "LossReserve": {
+        "refs": {
+          "claim_amount": {
+            "relation": "LOSSRESERVE_CLAIM_AMOUNT"
+          }
+        },
+        "fields": {},
+        "identity": {
+          "key": [
+            "claim_amount"
+          ]
+        },
+        "description": "A claim amount designated as a loss reserve."
+      },
+      "PolicyAmount": {
+        "refs": {
+          "policy": {
+            "relation": "POLICYAMOUNT_POLICY"
+          },
+          "coverage": {
+            "relation": "POLICYAMOUNT_COVERAGE"
+          }
+        },
+        "fields": {
+          "amount": {
+            "type": "money",
+            "description": "The dollar value of the amount recorded for the policy or coverage."
+          },
+          "row_number": {
+            "type": "string",
+            "required": true,
+            "description": "A number that identifies this row and carries no business meaning."
+          },
+          "amount_type": {
+            "type": "enum",
+            "values": [
+              "Year"
+            ],
+            "description": "The kind of figure the amount represents, such as a yearly figure or a limit amount left blank."
+          },
+          "canonical_row_number": {
+            "type": "string",
+            "derived": {
+              "fn": "alias_canonical@1",
+              "args": [
+                {
+                  "path": "row_number"
+                }
+              ]
+            }
+          }
+        },
+        "identity": {
+          "key": [
+            "canonical_row_number"
+          ]
+        },
+        "description": "A specific dollar amount associated with a policy, categorized by type and coverage."
+      },
+      "AgreementRole": {
+        "refs": {
+          "agreement": {
+            "relation": "AGREEMENTROLE_AGREEMENT"
+          }
+        },
+        "fields": {
+          "party_id": {
+            "type": "string",
+            "required": true,
+            "description": "The party that takes on the role in the agreement."
+          },
+          "party_role": {
+            "type": "enum",
+            "values": [
+              "agent",
+              "policy holder"
+            ],
+            "required": true,
+            "description": "The part the party plays in the agreement."
+          }
+        },
+        "identity": {
+          "key": [
+            "agreement",
+            "party_id",
+            "party_role"
+          ]
+        },
+        "description": "A party's assigned role in a specific agreement during a given time period."
+      },
+      "ClaimCoverage": {
+        "refs": {
+          "claim": {
+            "relation": "CLAIMCOVERAGE_CLAIM"
+          },
+          "policy_coverage_detail_identifier": {
+            "relation": "CLAIMCOVERAGE_POLICY_COVERAGE_DETAIL_IDENTIFIER"
+          }
+        },
+        "fields": {},
+        "identity": {
+          "key": [
+            "claim",
+            "policy_coverage_detail_identifier"
+          ]
+        },
+        "description": "The link between a claim and the policy coverage detail that governs it."
+      },
+      "ExpensePayment": {
+        "refs": {
+          "claim_amount": {
+            "relation": "EXPENSEPAYMENT_CLAIM_AMOUNT"
+          }
+        },
+        "fields": {},
+        "identity": {
+          "key": [
+            "claim_amount"
+          ]
+        },
+        "description": "A claim amount designated as an expense payment."
+      },
+      "ExpenseReserve": {
+        "refs": {
+          "claim_amount": {
+            "relation": "EXPENSERESERVE_CLAIM_AMOUNT"
+          }
+        },
+        "fields": {},
+        "identity": {
+          "key": [
+            "claim_amount"
+          ]
+        },
+        "description": "A claim amount designated as an expense reserve."
+      },
+      "PolicyCoverage": {
+        "refs": {
+          "policy": {
+            "relation": "POLICYCOVERAGE_POLICY"
+          }
+        },
+        "fields": {
+          "row_number": {
+            "type": "string",
+            "required": true,
+            "description": "Internal number for this coverage line; it carries no business meaning."
+          },
+          "coverage_period": {
+            "type": "period",
+            "description": "The dates the coverage is in force, from the day it starts to the day it ends."
+          },
+          "canonical_row_number": {
+            "type": "string",
+            "derived": {
+              "fn": "alias_canonical@1",
+              "args": [
+                {
+                  "path": "row_number"
+                }
+              ]
+            }
+          }
+        },
+        "identity": {
+          "key": [
+            "canonical_row_number"
+          ]
+        },
+        "description": "A specific coverage line within a policy for an insurable object during a period."
+      }
+    },
+    "metrics": {},
+    "relations": [
+      {
+        "to": "Policy",
+        "card": "many_to_one",
+        "from": "AgreementRole",
+        "name": "AGREEMENTROLE_AGREEMENT"
+      },
+      {
+        "to": "Catastrophe",
+        "card": "many_to_one",
+        "from": "Claim",
+        "name": "CLAIM_CATASTROPHE"
+      },
+      {
+        "to": "Claim",
+        "card": "many_to_one",
+        "from": "ClaimAmount",
+        "name": "CLAIMAMOUNT_CLAIM"
+      },
+      {
+        "to": "Claim",
+        "card": "many_to_one",
+        "from": "ClaimCoverage",
+        "name": "CLAIMCOVERAGE_CLAIM"
+      },
+      {
+        "to": "PolicyCoverage",
+        "card": "many_to_one",
+        "from": "ClaimCoverage",
+        "name": "CLAIMCOVERAGE_POLICY_COVERAGE_DETAIL_IDENTIFIER"
+      },
+      {
+        "to": "ClaimAmount",
+        "card": "many_to_one",
+        "from": "ExpensePayment",
+        "name": "EXPENSEPAYMENT_CLAIM_AMOUNT"
+      },
+      {
+        "to": "ClaimAmount",
+        "card": "many_to_one",
+        "from": "ExpenseReserve",
+        "name": "EXPENSERESERVE_CLAIM_AMOUNT"
+      },
+      {
+        "to": "ClaimAmount",
+        "card": "many_to_one",
+        "from": "LossPayment",
+        "name": "LOSSPAYMENT_CLAIM_AMOUNT"
+      },
+      {
+        "to": "ClaimAmount",
+        "card": "many_to_one",
+        "from": "LossReserve",
+        "name": "LOSSRESERVE_CLAIM_AMOUNT"
+      },
+      {
+        "to": "Policy",
+        "card": "many_to_one",
+        "from": "PolicyAmount",
+        "name": "POLICYAMOUNT_POLICY"
+      },
+      {
+        "to": "PolicyCoverage",
+        "card": "many_to_one",
+        "from": "PolicyAmount",
+        "name": "POLICYAMOUNT_COVERAGE"
+      },
+      {
+        "to": "Policy",
+        "card": "many_to_one",
+        "from": "PolicyCoverage",
+        "name": "POLICYCOVERAGE_POLICY"
+      },
+      {
+        "to": "PolicyAmount",
+        "card": "many_to_one",
+        "from": "Premium",
+        "name": "PREMIUM_PREMIUM"
+      }
+    ],
+    "vocabulary": {
+      "aliases": {},
+      "glossary": []
+    },
+    "document_kinds": {}
+  },
+  "requires": [],
+  "publisher": "org:acme"
+}

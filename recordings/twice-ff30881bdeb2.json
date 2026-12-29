@@ -1,0 +1,11 @@
+{
+ "job": "twice",
+ "think": false,
+ "seconds": 1.8,
+ "tokens": 27,
+ "prompt": "Someone asks: Return policy holders and the claims they have made and the correspoinding catastrophe\n\nThey will get this: a list of the AgreementRole records that pass every filter, each with its party_id, agreement.policy_number, agreement.policy_period, party_role, and the sum of each number.\n  only where AgreementRole.party_role is policy holder\n\nFor each part of the question below: is it in what they get? A list and what it adds up to are both in it when it says so.",
+ "reply": {
+  "the claims they have made": "no",
+  "the corresponding catastrophe": "no"
+ }
+}

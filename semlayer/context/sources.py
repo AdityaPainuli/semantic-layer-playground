@@ -1,6 +1,7 @@
 """Turns signed mappings into sources a question can read. Stops reading a word when its column is gone."""
 
 from semlayer import config
+from semlayer.audit.steps import note, step
 from semlayer.connectors import connect
 from semlayer.context.facts import Source
 from semlayer.knowledge.records import view_mapping
@@ -31,7 +32,8 @@ def live(connector, pack):
         columns = None
     whole = pack["body"]
     pack, gone = pause(pack, columns) if columns is not None else (pack, [])
-    return Source(connector.id, pack["body"], connector.run, database_place(connector.id), whole["trust"], whole), gone
+    place = database_place(connector.id)
+    return Source(connector.id, pack["body"], connector.run, place, whole["trust"], whole, live=True), gone
 
 
 def stored(id, pack, domain):
@@ -44,6 +46,7 @@ def stored(id, pack, domain):
     return Source(id, view_mapping(domain, pack["body"]), run, document_place(id), pack["body"]["trust"])
 
 
+@step("open the sources")
 def open_sources(domain, packs):
     """Every source with a signed mapping: (sources, gaps to tell the person about)."""
     signed = {id for kind, id in packs if kind == "document_model"}
@@ -66,6 +69,7 @@ def open_sources(domain, packs):
         else:
             out.append(stored(id, pack, domain))
             gaps += waiting(connector)
+    note(sources=[s.id for s in out], gaps=gaps)
     return out, gaps
 
 

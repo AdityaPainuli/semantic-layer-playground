@@ -1,0 +1,164 @@
+{
+ "new company": [
+  {
+   "ask": "I have to call Mount Carrow Hospital. Who is our main contact there, and what is the phone number?",
+   "sql": "select c.full_name, c.phone from contact c join client k on k.id = c.client_id where k.name = 'Mount Carrow Hospital' and c.is_main"
+  },
+  {
+   "ask": "Which five clients did we invoice the most last year, and how much was it for each of them?",
+   "sql": "select c.name, sum(l.amount) as invoiced from invoice i join invoice_line l on l.invoice_id = i.id join client c on c.id = i.client_id where i.status in ('S', 'P') and i.issued_on between date '2025-01-01' and date '2025-12-31' group by c.id, c.name order by invoiced desc limit 5"
+  },
+  {
+   "ask": "Which projects are on hold right now?",
+   "sql": "select name from project where status = 'H' order by name"
+  },
+  {
+   "ask": "Give me the overdue invoices: number, client, the amount still open and how many days late each one is.",
+   "sql": "select i.invoice_no, c.name, t.total - coalesce(p.paid, 0) as still_open, date '2026-05-20' - i.due_on as days_late from invoice i join client c on c.id = i.client_id join (select invoice_id, sum(amount) as total from invoice_line group by invoice_id) t on t.invoice_id = i.id left join (select invoice_id, sum(amount) as paid from payment group by invoice_id) p on p.invoice_id = i.id where i.status = 'S' and i.due_on < date '2026-05-20' order by i.due_on"
+  },
+  {
+   "ask": "How many people work for us today?",
+   "sql": "select count(*) from employee where hired_on <= date '2026-05-20' and (left_on is null or left_on >= date '2026-05-20')"
+  },
+  {
+   "ask": "How much VAT did we charge our clients in the first quarter?",
+   "refuse": "VAT is not recorded, all amounts are without it"
+  },
+  {
+   "ask": "Which clients have never had a project with us?",
+   "sql": "select c.name from client c where not exists (select 1 from project p where p.client_id = c.id) order by c.name"
+  },
+  {
+   "ask": "Which running projects have already used more than 80 percent of the hours budgeted for them, and what percentage is it for each?",
+   "sql": "select p.name, round(100.0 * sum(t.hours) / p.budget_hours, 2) as percent_used from project p join time_entry t on t.project_id = p.id where p.status = 'A' and p.budget_hours is not null group by p.id, p.name, p.budget_hours having sum(t.hours) > 0.8 * p.budget_hours order by percent_used desc"
+  },
+  {
+   "ask": "By what date does Kinsella Pharma have to pay invoice INV-2026-022?",
+   "sql": "select due_on from invoice where invoice_no = 'INV-2026-022'"
+  },
+  {
+   "ask": "Whose approved expenses do we still have to pay back, and how much is it per person?",
+   "sql": "select e.full_name, sum(x.amount) as to_pay_back from expense x join employee e on e.id = x.employee_id where x.status = 'approved' group by e.id, e.full_name order by to_pay_back desc"
+  },
+  {
+   "ask": "Of the offers that clients decided on last year, what percentage did we win in each sector?",
+   "sql": "select c.sector, round(100.0 * count(*) filter (where q.status = 'W') / count(*), 2) as percent_won from proposal q join client c on c.id = q.client_id where q.status in ('W', 'L') and q.decided_on between date '2025-01-01' and date '2025-12-31' group by c.sector order by percent_won desc, c.sector"
+  },
+  {
+   "ask": "I am looking for a project and only remember that it has ventilation in the name. Which ones are there, and for which client is each of them?",
+   "sql": "select p.name as project, c.name as client from project p join client c on c.id = p.client_id where p.name ilike '%ventilation%' order by p.name"
+  },
+  {
+   "ask": "Who in Civil and Water isn't assigned to a project at the moment?",
+   "sql": "select e.full_name from employee e join department d on d.id = e.department_id where d.name = 'Civil and Water' and e.hired_on <= date '2026-05-20' and (e.left_on is null or e.left_on >= date '2026-05-20') and not exists ( select 1 from assignment a where a.employee_id = e.id and a.start_date <= date '2026-05-20' and (a.end_date is null or a.end_date >= date '2026-05-20')) order by e.full_name"
+  },
+  {
+   "ask": "How many kilometres did our people drive for work this year?",
+   "refuse": "the distance is not recorded, only the money claimed for driving"
+  },
+  {
+   "ask": "We bill some projects by the hour. Which of them have billable hours that are not on an invoice yet, and what are those hours worth?",
+   "sql": "select p.name, round(sum(t.hours * a.hourly_rate), 2) as not_invoiced from time_entry t join project p on p.id = t.project_id join assignment a on a.project_id = t.project_id and a.employee_id = t.employee_id and t.work_date >= a.start_date and (a.end_date is null or t.work_date <= a.end_date) where p.billing = 'TM' and t.is_billable and t.invoice_line_id is null group by p.id, p.name order by not_invoiced desc"
+  },
+  {
+   "ask": "Who has joined us so far this year, and on what day did each of them start?",
+   "sql": "select full_name, hired_on from employee where hired_on between date '2026-01-01' and date '2026-05-20' order by hired_on"
+  },
+  {
+   "ask": "Which finished projects ended later than planned, and by how many days?",
+   "sql": "select name, end_date - planned_end as days_late from project where status = 'F' and end_date > planned_end order by days_late desc, name"
+  },
+  {
+   "ask": "Which three clients take the longest to pay an invoice in full, and how many days does each of them need on average, counted from the day we send it?",
+   "sql": "select c.name, round(avg(d.days), 2) as average_days from ( select i.client_id, max(p.received_on) - i.issued_on as days from invoice i join payment p on p.invoice_id = i.id where i.status = 'P' group by i.id, i.client_id, i.issued_on) d join client c on c.id = d.client_id group by c.id, c.name order by average_days desc limit 3"
+  },
+  {
+   "ask": "A neighbour is on the phone about the Harbour Road flood wall. Who is the project manager?",
+   "sql": "select e.full_name from project p join employee e on e.id = p.manager_id where p.name = 'Harbour Road flood wall'"
+  },
+  {
+   "ask": "What percentage of the hours worked last month were billable?",
+   "sql": "select round(100.0 * sum(hours) filter (where is_billable) / sum(hours), 2) as percent_billable from time_entry where work_date between date '2026-04-01' and date '2026-04-30'"
+  },
+  {
+   "ask": "Has anybody written hours on a project they were never assigned to? Tell me who it was and on which project.",
+   "sql": "select distinct e.full_name, p.name from time_entry t join employee e on e.id = t.employee_id join project p on p.id = t.project_id where not exists ( select 1 from assignment a where a.employee_id = t.employee_id and a.project_id = t.project_id) order by e.full_name, p.name"
+  },
+  {
+   "ask": "What was the most common reason clients gave for turning down our offers last year?",
+   "refuse": "the reason why an offer was lost is not recorded, only that it was lost and when"
+  },
+  {
+   "ask": "How much of the agreed price for the Operating theatre ventilation do we still have to invoice?",
+   "sql": "select p.fixed_fee - coalesce(( select sum(l.amount) from invoice_line l join invoice i on i.id = l.invoice_id where l.project_id = p.id and l.line_type = 'fixed fee' and i.status in ('S', 'P')), 0) as still_to_invoice from project p where p.name = 'Operating theatre ventilation'"
+  },
+  {
+   "ask": "Which offers are we still waiting to hear back on? I would like to see what each one is worth and how many days ago we sent it.",
+   "sql": "select title, amount, date '2026-05-20' - sent_on as days_ago from proposal where status = 'S' order by days_ago desc"
+  },
+  {
+   "ask": "How many hours did the people of each department work in the last quarter of 2025, and how many in the first quarter of 2026?",
+   "sql": "select d.name, sum(t.hours) filter (where t.work_date <= date '2025-12-31') as last_quarter_2025, sum(t.hours) filter (where t.work_date >= date '2026-01-01') as first_quarter_2026 from time_entry t join employee e on e.id = t.employee_id join department d on d.id = e.department_id where t.work_date between date '2025-10-01' and date '2026-03-31' group by d.id, d.name order by d.name"
+  },
+  {
+   "ask": "How much money came in from clients last month?",
+   "sql": "select sum(amount) as received from payment where received_on between date '2026-04-01' and date '2026-04-30'"
+  },
+  {
+   "ask": "Who has three or more people reporting directly to them at the moment, and how many are there?",
+   "sql": "select m.full_name, count(*) as people from employee e join employee m on m.id = e.reports_to_id where e.hired_on <= date '2026-05-20' and (e.left_on is null or e.left_on >= date '2026-05-20') group by m.id, m.full_name having count(*) >= 3 order by people desc, m.full_name"
+  },
+  {
+   "ask": "Which clients did we invoice last year but not yet this year?",
+   "sql": "select c.name from client c where exists ( select 1 from invoice i where i.client_id = c.id and i.status in ('S', 'P') and i.issued_on between date '2025-01-01' and date '2025-12-31') and not exists ( select 1 from invoice i where i.client_id = c.id and i.status in ('S', 'P') and i.issued_on >= date '2026-01-01') order by c.name"
+  },
+  {
+   "ask": "What is the mobile number of our colleague Paul Brady from Building Services?",
+   "refuse": "phone numbers of our own employees are not recorded, only those of contacts at clients"
+  },
+  {
+   "ask": "Who is on the team for the Science library renovation at the moment, and what role does each of them have?",
+   "sql": "select e.full_name, a.role from assignment a join project p on p.id = a.project_id join employee e on e.id = a.employee_id where p.name = 'Science library renovation' and a.start_date <= date '2026-05-20' and (a.end_date is null or a.end_date >= date '2026-05-20') order by e.full_name"
+  },
+  {
+   "ask": "How does the amount we invoiced last year split into hours, fixed fees, expenses and corrections?",
+   "sql": "select l.line_type, sum(l.amount) as invoiced from invoice_line l join invoice i on i.id = l.invoice_id where i.status in ('S', 'P') and i.issued_on between date '2025-01-01' and date '2025-12-31' group by l.line_type order by invoiced desc"
+  },
+  {
+   "ask": "In each department, which colleague worked the most hours in the first quarter of this year, and how many was it?",
+   "sql": "select r.department, r.full_name, r.hours from ( select d.name as department, e.full_name, sum(t.hours) as hours, rank() over (partition by d.id order by sum(t.hours) desc) as place from time_entry t join employee e on e.id = t.employee_id join department d on d.id = e.department_id where t.work_date between date '2026-01-01' and date '2026-03-31' group by d.id, d.name, e.id, e.full_name) r where r.place = 1 order by r.department"
+  },
+  {
+   "ask": "How many hours has John Murphy from Structural Engineering put in since the start of the year?",
+   "sql": "select sum(t.hours) as hours from time_entry t join employee e on e.id = t.employee_id join department d on d.id = e.department_id where e.full_name = 'John Murphy' and d.name = 'Structural Engineering' and t.work_date >= date '2026-01-01'"
+  },
+  {
+   "ask": "Which clients do we still have to charge for expenses that are not on an invoice yet, and how much is it for each?",
+   "sql": "select c.name, sum(x.amount) as to_charge from expense x join project p on p.id = x.project_id join client c on c.id = p.client_id where x.charge_client and x.status <> 'rejected' and x.invoice_line_id is null group by c.id, c.name order by to_charge desc"
+  },
+  {
+   "ask": "Who is on holiday next week?",
+   "refuse": "holidays and other absence are not recorded"
+  },
+  {
+   "ask": "How much have we paid back to our people so far this year for each kind of expense?",
+   "sql": "select category, sum(amount) as paid_back from expense where status = 'paid' and paid_back_on between date '2026-01-01' and date '2026-05-20' group by category order by paid_back desc"
+  },
+  {
+   "ask": "When did Ardmoyle County Council last pay us something, and how much was it?",
+   "sql": "select p.received_on, p.amount from payment p join invoice i on i.id = p.invoice_id join client c on c.id = i.client_id where c.name = 'Ardmoyle County Council' order by p.received_on desc limit 1"
+  },
+  {
+   "ask": "For which clients are we still running a project although they have an overdue invoice?",
+   "sql": "select c.name from client c where exists (select 1 from project p where p.client_id = c.id and p.status = 'A') and exists (select 1 from invoice i where i.client_id = c.id and i.status = 'S' and i.due_on < date '2026-05-20') order by c.name"
+  },
+  {
+   "ask": "What profit has the Harbour Road flood wall made so far, once the wages of our own people are paid?",
+   "refuse": "wages and other costs of our own staff are not recorded, only what clients pay per hour"
+  },
+  {
+   "ask": "Take the jobs we did for a fixed price and have finished. If we divide the agreed price by the hours worked, what does each of them come to per hour?",
+   "sql": "select p.name, round(p.fixed_fee / sum(t.hours), 2) as fee_per_hour from project p join time_entry t on t.project_id = p.id where p.status = 'F' and p.billing = 'FF' group by p.id, p.name, p.fixed_fee order by fee_per_hour desc"
+  }
+ ]
+}

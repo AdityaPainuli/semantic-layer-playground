@@ -1,0 +1,331 @@
+{
+  "schema": "semlayer.pack/v1",
+  "kind": "document_model",
+  "id": "insurance-db",
+  "version": "1.0.0",
+  "title": "Mapping of insurance-db",
+  "description": "Where each word lives in this source.",
+  "body": {
+    "read": "live",
+    "trust": 4,
+    "locale": {
+      "currency": "USD",
+      "date_order": "MDY"
+    },
+    "reader": {
+      "engine": "connector.postgres@1"
+    },
+    "source": "insurance-db",
+    "tables": {
+      "claim": {
+        "from": "claim",
+        "columns": {
+          "open_date": [
+            "claim_open_date"
+          ],
+          "close_date": [
+            "claim_close_date"
+          ],
+          "claim_number": [
+            "company_claim_number"
+          ]
+        },
+        "row_key": [
+          "claim_identifier"
+        ]
+      },
+      "policy": {
+        "from": "policy",
+        "columns": {
+          "policy_number": [
+            "policy_number"
+          ],
+          "policy_period.end": [
+            "expiration_date"
+          ],
+          "policy_period.start": [
+            "effective_date"
+          ]
+        },
+        "row_key": [
+          "policy_identifier"
+        ]
+      },
+      "premium": {
+        "from": "premium",
+        "columns": {},
+        "row_key": [
+          "policy_amount_identifier"
+        ]
+      },
+      "catastrophe": {
+        "from": "catastrophe",
+        "columns": {
+          "catastrophe_name": [
+            "catastrophe_name"
+          ]
+        },
+        "row_key": [
+          "catastrophe_identifier"
+        ]
+      },
+      "claim_amount": {
+        "from": "claim_amount",
+        "columns": {
+          "row_number": [
+            "claim_amount_identifier"
+          ],
+          "claim_amount": [
+            "claim_amount"
+          ]
+        },
+        "row_key": [
+          "claim_amount_identifier"
+        ]
+      },
+      "loss_payment": {
+        "from": "loss_payment",
+        "columns": {},
+        "row_key": [
+          "claim_amount_identifier"
+        ]
+      },
+      "loss_reserve": {
+        "from": "loss_reserve",
+        "columns": {},
+        "row_key": [
+          "claim_amount_identifier"
+        ]
+      },
+      "policy_amount": {
+        "from": "policy_amount",
+        "columns": {
+          "amount": [
+            "policy_amount"
+          ],
+          "row_number": [
+            "policy_amount_identifier"
+          ],
+          "amount_type": [
+            "amount_type_code"
+          ]
+        },
+        "row_key": [
+          "policy_amount_identifier"
+        ]
+      },
+      "agreement_role": {
+        "from": "agreement_party_role",
+        "codes": {
+          "party_role": {
+            "AG": "agent",
+            "PH": "policy holder"
+          }
+        },
+        "columns": {
+          "party_id": [
+            "party_identifier"
+          ],
+          "party_role": [
+            "party_role_code"
+          ]
+        },
+        "row_key": [
+          "agreement_identifier",
+          "party_identifier",
+          "party_role_code"
+        ]
+      },
+      "claim_coverage": {
+        "from": "claim_coverage",
+        "columns": {},
+        "row_key": [
+          "claim_identifier",
+          "effective_date",
+          "policy_coverage_detail_identifier"
+        ]
+      },
+      "expense_payment": {
+        "from": "expense_payment",
+        "columns": {},
+        "row_key": [
+          "claim_amount_identifier"
+        ]
+      },
+      "expense_reserve": {
+        "from": "expense_reserve",
+        "columns": {},
+        "row_key": [
+          "claim_amount_identifier"
+        ]
+      },
+      "policy_coverage": {
+        "from": "policy_coverage_detail",
+        "columns": {
+          "row_number": [
+            "policy_coverage_detail_identifier"
+          ],
+          "coverage_period.end": [
+            "expiration_date"
+          ],
+          "coverage_period.start": [
+            "effective_date"
+          ]
+        },
+        "row_key": [
+          "effective_date",
+          "policy_coverage_detail_identifier"
+        ]
+      }
+    },
+    "records": {
+      "claim": {
+        "class": "Claim",
+        "links": {
+          "catastrophe": {
+            "on": {
+              "catastrophe_identifier": "catastrophe_identifier"
+            },
+            "to": "catastrophe"
+          }
+        }
+      },
+      "policy": {
+        "class": "Policy",
+        "links": {}
+      },
+      "premium": {
+        "class": "Premium",
+        "links": {
+          "premium": {
+            "on": {
+              "policy_amount_identifier": "policy_amount_identifier"
+            },
+            "to": "policy_amount"
+          }
+        }
+      },
+      "catastrophe": {
+        "class": "Catastrophe",
+        "links": {}
+      },
+      "claim_amount": {
+        "class": "ClaimAmount",
+        "links": {
+          "claim": {
+            "on": {
+              "claim_identifier": "claim_identifier"
+            },
+            "to": "claim"
+          }
+        }
+      },
+      "loss_payment": {
+        "class": "LossPayment",
+        "links": {
+          "claim_amount": {
+            "on": {
+              "claim_amount_identifier": "claim_amount_identifier"
+            },
+            "to": "claim_amount"
+          }
+        }
+      },
+      "loss_reserve": {
+        "class": "LossReserve",
+        "links": {
+          "claim_amount": {
+            "on": {
+              "claim_amount_identifier": "claim_amount_identifier"
+            },
+            "to": "claim_amount"
+          }
+        }
+      },
+      "policy_amount": {
+        "class": "PolicyAmount",
+        "links": {
+          "policy": {
+            "on": {
+              "policy_identifier": "policy_identifier"
+            },
+            "to": "policy"
+          },
+          "coverage": {
+            "on": {
+              "policy_coverage_detail_identifier": "policy_coverage_detail_identifier"
+            },
+            "to": "policy_coverage"
+          }
+        }
+      },
+      "agreement_role": {
+        "class": "AgreementRole",
+        "links": {
+          "agreement": {
+            "on": {
+              "agreement_identifier": "policy_identifier"
+            },
+            "to": "policy"
+          }
+        }
+      },
+      "claim_coverage": {
+        "class": "ClaimCoverage",
+        "links": {
+          "claim": {
+            "on": {
+              "claim_identifier": "claim_identifier"
+            },
+            "to": "claim"
+          },
+          "policy_coverage_detail_identifier": {
+            "on": {
+              "policy_coverage_detail_identifier": "policy_coverage_detail_identifier"
+            },
+            "to": "policy_coverage"
+          }
+        }
+      },
+      "expense_payment": {
+        "class": "ExpensePayment",
+        "links": {
+          "claim_amount": {
+            "on": {
+              "claim_amount_identifier": "claim_amount_identifier"
+            },
+            "to": "claim_amount"
+          }
+        }
+      },
+      "expense_reserve": {
+        "class": "ExpenseReserve",
+        "links": {
+          "claim_amount": {
+            "on": {
+              "claim_amount_identifier": "claim_amount_identifier"
+            },
+            "to": "claim_amount"
+          }
+        }
+      },
+      "policy_coverage": {
+        "class": "PolicyCoverage",
+        "links": {
+          "policy": {
+            "on": {
+              "policy_identifier": "policy_identifier"
+            },
+            "to": "policy"
+          }
+        }
+      }
+    },
+    "not_mapped": {},
+    "max_data_class": "personal"
+  },
+  "requires": [
+    "domain:insurance@^1"
+  ],
+  "publisher": "org:acme"
+}

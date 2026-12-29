@@ -1,0 +1,87 @@
+{
+ "job": "tables",
+ "think": false,
+ "seconds": 26.6,
+ "tokens": 1012,
+ "prompt": "These are the tables of one database, with a few sample rows.\n\nagreement_party_role (4 rows)\n  columns: agreement_identifier integer, party_identifier bigint, party_role_code character varying, effective_date timestamp without time zone, expiration_date timestamp without time zone\n  agreement_identifier=1, party_identifier=1, party_role_code=PH\n  agreement_identifier=1, party_identifier=2, party_role_code=AG\n  agreement_identifier=2, party_identifier=1, party_role_code=PH\n  agreement_identifier=2, party_identifier=2, party_role_code=AG\n\ncatastrophe (4 rows)\n  columns: catastrophe_identifier integer, catastrophe_type_code character varying, catastrophe_name character varying, industry_catastrophe_code character varying, company_catastrophe_code character varying\n  catastrophe_identifier=1, catastrophe_name=Hurricane\n  catastrophe_identifier=2, catastrophe_name=Tornado\n  catastrophe_identifier=3, catastrophe_name=Flood\n  catastrophe_identifier=4, catastrophe_name=Fire\n\nclaim (2 rows)\n  columns: claim_identifier integer, catastrophe_identifier integer, claim_description character varying, claims_made_date timestamp without time zone, company_claim_number character varying, company_subclaim_number character varying, insurable_object_identifier integer, occurrence_identifier integer, entry_into_claims_made_program_date timestamp without time zone, claim_open_date timestamp without time zone, claim_close_date timestamp without time zone, claim_reopen_date timestamp without time zone, claim_status_code character varying, claim_reported_date timestamp without time zone\n  claim_identifier=1, catastrophe_identifier=4, company_claim_number=12312701, insurable_object_identifier=1, occurrence_identifier=1, claim_open_date=2019-01-15 00:00:00, claim_close_date=2019-01-31 00:00:00\n  claim_identifier=2, catastrophe_identifier=4, company_claim_number=12312702, insurable_object_identifier=2, occurrence_identifier=2, claim_open_date=2019-06-02 00:00:00, claim_close_date=2019-06-27 00:00:00\n\nclaim_amount (8 rows)\n  columns: claim_amount_identifier bigint, claim_identifier integer, claim_offer_identifier integer, amount_type_code character varying, event_date timestamp without time zone, claim_amount numeric, insurance_type_code character\n  claim_amount_identifier=1, claim_identifier=1, claim_amount=1000.00\n  claim_amount_identifier=2, claim_identifier=1, claim_amount=1100.00\n  claim_amount_identifier=3, claim_identifier=1, claim_amount=1200.00\n  claim_amount_identifier=4, claim_identifier=1, claim_amount=1300.00\n\nclaim_coverage (2 rows)\n  columns: claim_identifier integer, effective_date timestamp without time zone, policy_coverage_detail_identifier integer\n  claim_identifier=1, effective_date=2019-01-01 00:00:00, policy_coverage_detail_identifier=5\n  claim_identifier=2, effective_date=2019-01-01 00:00:00, policy_coverage_detail_identifier=5\n\nexpense_payment (2 rows)\n  columns: claim_amount_identifier bigint\n  claim_amount_identifier=4\n  claim_amount_identifier=8\n\nexpense_reserve (2 rows)\n  columns: claim_amount_identifier bigint\n  claim_amount_identifier=2\n  claim_amount_identifier=6\n\nloss_payment (2 rows)\n  columns: claim_amount_identifier bigint\n  claim_amount_identifier=3\n  claim_amount_identifier=7\n\nloss_reserve (2 rows)\n  columns: claim_amount_identifier bigint\n  claim_amount_identifier=1\n  claim_amount_identifier=5\n\npolicy (2 rows)\n  columns: policy_identifier integer, effective_date timestamp without time zone, expiration_date timestamp without time zone, policy_number character varying, status_code character varying, geographic_location_identifier integer\n  policy_identifier=1, effective_date=2015-01-01 00:00:00, expiration_date=2019-12-31 00:00:00, policy_number=31003000336\n  policy_identifier=2, effective_date=2019-06-01 00:00:00, expiration_date=2020-05-31 00:00:00, policy_number=31003000337\n\npolicy_amount (12 rows)\n  columns: policy_amount_identifier bigint, geographic_location_identifier integer, policy_identifier integer, effective_date timestamp without time zone, amount_type_code character varying, earning_begin_date timestamp without time zone, earning_end_date timestamp without time zone, policy_coverage_detail_identifier integer, policy_amount numeric, insurable_object_identifier integer, insurance_type_code character\n  policy_amount_identifier=1, policy_identifier=1, effective_date=2015-01-01 00:00:00, policy_coverage_detail_identifier=1, policy_amount=1000000.00\n  policy_amount_identifier=2, policy_identifier=1, effective_date=2015-01-01 00:00:00, amount_type_code=Year, policy_coverage_detail_identifier=1, policy_amount=15000.00\n  policy_amount_identifier=3, policy_identifier=1, effective_date=2016-01-01 00:00:00, policy_coverage_detail_identifier=2, policy_amount=1000000.00\n  policy_amount_identifier=4, policy_identifier=1, effective_date=2016-01-01 00:00:00, amount_type_code=Year, policy_coverage_detail_identifier=2, policy_amount=16000.00\n\npolicy_coverage_detail (6 rows)\n  columns: effective_date timestamp without time zone, policy_coverage_detail_identifier integer, coverage_identifier integer, insurable_object_identifier integer, policy_identifier integer, coverage_part_code character varying, coverage_description character varying, expiration_date timestamp without time zone, coverage_inclusion_exclusion_code character\n  effective_date=2015-01-01 00:00:00, policy_coverage_detail_identifier=1, insurable_object_identifier=1, policy_identifier=1, expiration_date=2015-12-31 00:00:00\n  effective_date=2016-01-01 00:00:00, policy_coverage_detail_identifier=2, insurable_object_identifier=1, policy_identifier=1, expiration_date=2016-12-31 00:00:00\n  effective_date=2017-01-01 00:00:00, policy_coverage_detail_identifier=3, insurable_object_identifier=1, policy_identifier=1, expiration_date=2017-12-31 00:00:00\n  effective_date=2018-01-01 00:00:00, policy_coverage_detail_identifier=4, insurable_object_identifier=1, policy_identifier=1, expiration_date=2018-12-31 00:00:00\n\npremium (6 rows)\n  columns: policy_amount_identifier bigint\n  policy_amount_identifier=2\n  policy_amount_identifier=4\n  policy_amount_identifier=6\n  policy_amount_identifier=8\n\nFor each table:\n- one_row_is: what ONE ROW stands for in the real world, in one short line.\n- class: a short name for that thing, one or two English words, singular, like Shipment or WarehouseShelf. Use the word people in this business say, not the table's name. Two tables only share a class if their rows are the same kind of thing.\n- keep: false if the table only serves the software (logs, jobs, sessions), true if people would ask questions about it.",
+ "reply": {
+  "agreement_party_role": {
+   "why": "Links a party to an agreement with a role (e.g., principal or agent) and a date range; business users would ask who is involved in which agreement and in what capacity.",
+   "one_row_is": "A party's assigned role in a specific agreement during a given time period.",
+   "class": "AgreementRole",
+   "keep": true
+  },
+  "catastrophe": {
+   "why": "Lists named catastrophe events (hurricane, tornado, etc.) that claims can be linked to; business users would ask which catastrophes exist and how they are coded.",
+   "one_row_is": "A named catastrophe event type tracked by the company.",
+   "class": "Catastrophe",
+   "keep": true
+  },
+  "claim": {
+   "why": "Central record of each claim filed, with status, dates, and links to catastrophe and insurable object; business users would ask about claim status, timing, and details.",
+   "one_row_is": "A single insurance claim filed against an insurable object.",
+   "class": "Claim",
+   "keep": true
+  },
+  "claim_amount": {
+   "why": "Stores monetary amounts tied to a claim (reserves, payments, offers); business users would ask how much was reserved or paid on a claim.",
+   "one_row_is": "A specific dollar amount associated with a claim, categorized by type.",
+   "class": "ClaimAmount",
+   "keep": true
+  },
+  "claim_coverage": {
+   "why": "Links a claim to the specific policy coverage detail that applies; business users would ask which coverage triggered a claim.",
+   "one_row_is": "The link between a claim and the policy coverage detail that governs it.",
+   "class": "ClaimCoverage",
+   "keep": true
+  },
+  "expense_payment": {
+   "why": "Identifies which claim amounts are classified as expense payments; business users would ask about expenses paid on claims.",
+   "one_row_is": "A claim amount designated as an expense payment.",
+   "class": "ExpensePayment",
+   "keep": true
+  },
+  "expense_reserve": {
+   "why": "Identifies which claim amounts are classified as expense reserves; business users would ask about expenses reserved on claims.",
+   "one_row_is": "A claim amount designated as an expense reserve.",
+   "class": "ExpenseReserve",
+   "keep": true
+  },
+  "loss_payment": {
+   "why": "Identifies which claim amounts are classified as loss payments; business users would ask about losses paid on claims.",
+   "one_row_is": "A claim amount designated as a loss payment.",
+   "class": "LossPayment",
+   "keep": true
+  },
+  "loss_reserve": {
+   "why": "Identifies which claim amounts are classified as loss reserves; business users would ask about losses reserved on claims.",
+   "one_row_is": "A claim amount designated as a loss reserve.",
+   "class": "LossReserve",
+   "keep": true
+  },
+  "policy": {
+   "why": "Core record of each insurance policy with its number, dates, and status; business users would ask about policy details and status.",
+   "one_row_is": "An insurance policy issued to a customer for a defined term.",
+   "class": "Policy",
+   "keep": true
+  },
+  "policy_amount": {
+   "why": "Stores monetary amounts tied to a policy (limits, premiums, etc.) by coverage and date; business users would ask about policy limits and earned amounts.",
+   "one_row_is": "A specific dollar amount associated with a policy, categorized by type and coverage.",
+   "class": "PolicyAmount",
+   "keep": true
+  },
+  "policy_coverage_detail": {
+   "why": "Details the specific coverage within a policy, including what is covered, exclusions, and date ranges; business users would ask what coverages are on a policy.",
+   "one_row_is": "A specific coverage line within a policy for an insurable object during a period.",
+   "class": "PolicyCoverage",
+   "keep": true
+  },
+  "premium": {
+   "why": "Identifies which policy amounts are classified as premiums; business users would ask about premium amounts on policies.",
+   "one_row_is": "A policy amount designated as a premium.",
+   "class": "Premium",
+   "keep": true
+  }
+ }
+}

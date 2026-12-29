@@ -1,0 +1,14 @@
+# A made-up engineering office. Another model wrote the tables, the data dictionary and the questions.
+workspace = "consulting"
+domain = "consulting"
+publisher = "org:consulting"
+today = "2026-05-20"
+members = []
+
+[locale]
+currency = "EUR"
+date_order = "DMY"
+
+[[source]]
+id = "consulting-db"
+connector = "database"

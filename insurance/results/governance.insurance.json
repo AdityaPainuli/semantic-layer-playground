@@ -1,0 +1,63 @@
+{
+  "schema": "semlayer.pack/v1",
+  "kind": "governance",
+  "id": "insurance",
+  "version": "1.0.0",
+  "title": "Who may read what",
+  "description": "Checked before any query is built.",
+  "body": {
+    "roles": {
+      "admin": {
+        "title": "Admin"
+      },
+      "member": {
+        "title": "Member"
+      }
+    },
+    "actions": [
+      "read"
+    ],
+    "knowledge_grants": [
+      {
+        "role": "admin",
+        "classes": [
+          "AgreementRole",
+          "Catastrophe",
+          "Claim",
+          "ClaimAmount",
+          "ClaimCoverage",
+          "ExpensePayment",
+          "ExpenseReserve",
+          "LossPayment",
+          "LossReserve",
+          "Policy",
+          "PolicyAmount",
+          "PolicyCoverage",
+          "Premium"
+        ]
+      },
+      {
+        "role": "member",
+        "classes": [
+          "AgreementRole",
+          "Catastrophe",
+          "Claim",
+          "ClaimAmount",
+          "ClaimCoverage",
+          "ExpensePayment",
+          "ExpenseReserve",
+          "LossPayment",
+          "LossReserve",
+          "Policy",
+          "PolicyAmount",
+          "PolicyCoverage",
+          "Premium"
+        ]
+      }
+    ]
+  },
+  "requires": [
+    "domain:insurance@^1"
+  ],
+  "publisher": "org:acme"
+}

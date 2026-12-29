@@ -1,0 +1,72 @@
+{
+ "job": "columns",
+ "think": true,
+ "seconds": 46.9,
+ "tokens": 1698,
+ "prompt": "One row of the table \"policy_coverage_detail\" is: A specific coverage line within a policy for an insurable object during a period. We call it PolicyCoverage.\nThe other tables hold: agreement_party_role: AgreementRole, A party's assigned role in a specific agreement during a given time period.; catastrophe: Catastrophe, A named catastrophe event type tracked by the company.; claim: Claim, A single insurance claim filed against an insurable object.; claim_amount: ClaimAmount, A specific dollar amount associated with a claim, categorized by type.; claim_coverage: ClaimCoverage, The link between a claim and the policy coverage detail that governs it.; expense_payment: ExpensePayment, A claim amount designated as an expense payment.; expense_reserve: ExpenseReserve, A claim amount designated as an expense reserve.; loss_payment: LossPayment, A claim amount designated as a loss payment.; loss_reserve: LossReserve, A claim amount designated as a loss reserve.; policy: Policy, An insurance policy issued to a customer for a defined term.; policy_amount: PolicyAmount, A specific dollar amount associated with a policy, categorized by type and coverage.; premium: Premium, A policy amount designated as a premium.\n\nColumns of \"policy_coverage_detail\":\n  effective_date (timestamp without time zone, 6 of 6 filled, 6 different): 2015-01-01 00:00:00, 2016-01-01 00:00:00, 2017-01-01 00:00:00, 2018-01-01 00:00:00, 2019-01-01 00:00:00, 2019-06-01 00:00:00\n  policy_coverage_detail_identifier (integer, 6 of 6 filled, 6 different): 1, 2, 3, 4, 5, 6\n  coverage_identifier (integer, 0 of 6 filled, 0 different): \n  insurable_object_identifier (integer, 6 of 6 filled, 2 different): 1, 2\n  policy_identifier (integer, 6 of 6 filled, 2 different): 1, 2\n  coverage_part_code (character varying, 0 of 6 filled, 0 different): \n  coverage_description (character varying, 0 of 6 filled, 0 different): \n  expiration_date (timestamp without time zone, 6 of 6 filled, 6 different): 2015-12-31 00:00:00, 2016-12-31 00:00:00, 2017-12-31 00:00:00, 2018-12-31 00:00:00, 2019-12-31 00:00:00, 2020-05-31 00:00:00\n  coverage_inclusion_exclusion_code (character, 0 of 6 filled, 0 different): \n\nSample rows:\n  effective_date=2015-01-01 00:00:00, policy_coverage_detail_identifier=1, insurable_object_identifier=1, policy_identifier=1, expiration_date=2015-12-31 00:00:00\n  effective_date=2016-01-01 00:00:00, policy_coverage_detail_identifier=2, insurable_object_identifier=1, policy_identifier=1, expiration_date=2016-12-31 00:00:00\n  effective_date=2017-01-01 00:00:00, policy_coverage_detail_identifier=3, insurable_object_identifier=1, policy_identifier=1, expiration_date=2017-12-31 00:00:00\n  effective_date=2018-01-01 00:00:00, policy_coverage_detail_identifier=4, insurable_object_identifier=1, policy_identifier=1, expiration_date=2018-12-31 00:00:00\n\nFor every column choose:\n- role:\n    row_id  a technical row number that means nothing outside this database\n    link    it points at a row of another table\n    fact    something true about the PolicyCoverage that people would ask about\n    skip    it only serves the software, such as the time a row was saved\n- word: for a fact, a short lower_snake_case English name that a person would understand without seeing the table, with abbreviations written out, like shipped_on or gross_weight. For a link, the part the other thing plays here, like sender or warehouse. If two columns are the two ends of one time span, or an amount and its currency, give both the SAME word.\n- type: for a fact, what kind of value it is.\n    string: a name or a short text\n    int: a whole number\n    decimal: a measured number, it may have a unit\n    bool: yes or no\n    date: one day\n    enum: one of a few fixed values\n    money: an amount, with its currency\n    masked_ref: an account, card or customer number, only the last four digits are kept\n    person_name: the name of a human\n    currency of a money\n    unit of a decimal\n    start of a period\n    end of a period\n    none: not a fact\n- meaning: one short line that says what the value tells you. If two columns share a word, say what they tell you together, and write the same line for both. Never repeat a value from the data.\n- codes: for a column with short codes, what each code means as one or two plain lower-case words. Look at the other columns of the same row to work it out.",
+ "reply": {
+  "effective_date": {
+   "why": "It is one end of the period the coverage line is in force.",
+   "role": "fact",
+   "word": "coverage_period",
+   "type": "start of a period",
+   "meaning": "The dates the coverage is in force, from the day it starts to the day it ends."
+  },
+  "policy_coverage_detail_identifier": {
+   "why": "It is just a technical number for the row.",
+   "role": "row_id",
+   "word": "coverage_line_number",
+   "type": "none",
+   "meaning": "Internal number for this coverage line; it carries no business meaning."
+  },
+  "coverage_identifier": {
+   "why": "It points at the coverage definition the line is written against.",
+   "role": "link",
+   "word": "coverage",
+   "type": "none",
+   "meaning": "The standard coverage this line is written against; not filled in for these rows."
+  },
+  "insurable_object_identifier": {
+   "why": "It points at the insured thing this coverage protects.",
+   "role": "link",
+   "word": "insurable_object",
+   "type": "none",
+   "meaning": "The thing being insured that this coverage line protects."
+  },
+  "policy_identifier": {
+   "why": "It points at the policy the coverage line sits inside.",
+   "role": "link",
+   "word": "policy",
+   "type": "none",
+   "meaning": "The policy this coverage line belongs to."
+  },
+  "coverage_part_code": {
+   "why": "It is a short code naming a part of the policy, but no values are present.",
+   "role": "fact",
+   "word": "coverage_part",
+   "type": "enum",
+   "meaning": "Which part or section of the policy the coverage sits in; not filled in for these rows."
+  },
+  "coverage_description": {
+   "why": "It is a plain-language statement about what the coverage line covers.",
+   "role": "fact",
+   "word": "coverage_description",
+   "type": "string",
+   "meaning": "Plain-language description of what this coverage line covers; not filled in for these rows."
+  },
+  "expiration_date": {
+   "why": "It is the other end of the period the coverage line is in force.",
+   "role": "fact",
+   "word": "coverage_period",
+   "type": "end of a period",
+   "meaning": "The dates the coverage is in force, from the day it starts to the day it ends."
+  },
+  "coverage_inclusion_exclusion_code": {
+   "why": "It is a short code saying whether the coverage is included or excluded.",
+   "role": "fact",
+   "word": "inclusion_or_exclusion",
+   "type": "enum",
+   "meaning": "Whether this coverage line is covered or excluded; not filled in for these rows."
+  }
+ }
+}

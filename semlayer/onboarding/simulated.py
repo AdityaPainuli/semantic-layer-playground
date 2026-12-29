@@ -8,21 +8,24 @@ import json
 
 from semlayer import config
 from semlayer.onboarding.build import columns_behind, picks, word_for
-from semlayer.values import norm, snake
+from semlayer.onboarding.flow import follow_ups
+from semlayer.values import norm, pascal, snake
 
 NAME = "simulated admin"
 
 
 class Admin:
     def __init__(self, installed):
-        self.truth, self.installed = json.loads((config.ROOT / "data" / "truth.json").read_text()), installed
+        self.truth, self.installed = json.loads((config.HOME / "data" / "truth.json").read_text()), installed
 
     def review(self, record):
         """Answers every open question. Goes in order, because later answers lean on earlier ones."""
-        for d in record["decisions"]:
-            if d["id"] not in record["answers"]:
-                record["answers"][d["id"]] = getattr(self, d["id"].split(":")[0])(record, d)
-                record["by"][d["id"]] = NAME
+        for _ in range(2):  # answers can open up another question: where a new link points
+            for d in record["decisions"]:
+                if d["id"] not in record["answers"]:
+                    record["answers"][d["id"]] = getattr(self, d["id"].split(":")[0])(record, d)
+                    record["by"][d["id"]] = NAME
+            follow_ups(record)
         return record
 
     # ---------- a database ----------
@@ -31,21 +34,23 @@ class Admin:
         kind, s = self.truth["tables"].get(d["about"]), d["suggested"]
         if not kind:
             return None
-        return s or {"class": kind.title(), "one_row_is": f"one {kind}"}
+        return s or {"class": pascal(kind), "one_row_is": f"one {kind}"}
 
     def column(self, record, d):
         meaning, s = self.truth["columns"].get(d["about"], "skip"), d["suggested"]
-        name = d["about"].split(".")[1]
         if picks(record, "table")[d["about"].split(".")[0]] is None or meaning in ("row", "skip"):
             return s if s["role"] in ("row_id", "skip") else {"role": "skip"}
         if meaning == "link":
-            return s if s["role"] == "link" else {"role": "link", "word": snake(name)}
+            return s if s["role"] == "link" else {"role": "link", "word": snake(self.meaning(d["about"]))}
         _, _, rest = meaning.partition(".")
         word, _, part = rest.partition(".")
         base = meaning.rpartition(".")[0] if part else meaning
         kinds = {"start": ["period"], "end": ["period"], "currency": ["money"]}.get(part) or self.truth["types"][meaning]
         # The parts of one thing need the same word: both ends of a period, an amount and its currency.
         family = [c for c, m in self.truth["columns"].items() if m == base or m.startswith(base + ".")]
+        drafted = picks(record, "column", final=False)
+        if "date" in self.truth["types"].get(base, []) and part and all(drafted[c].get("type") == "date" for c in family):
+            return s  # two dates with a word each say as much as one period
         first = record["answers"].get(f"column:{family[0]}", s) if family[0] != d["about"] else s
         right = s["role"] == "fact" and s["type"] in kinds and (s.get("part") or "") == part and s["word"] == first.get("word")
         if right and s.get("codes"):
@@ -53,14 +58,16 @@ class Admin:
             return s if codes == s["codes"] else s | {"codes": codes, "values": sorted(set(codes.values()))}
         if right:
             return s
-        out = {
+        known = {c: said[0] for c, said in self.truth["codes"].get(d["about"], {}).items()}
+        # A word that was meant for two columns, as the two ends of a period are, fits neither of them alone.
+        own = s["role"] == "fact" and bool(s.get("part")) == bool(part)
+        return {
             "role": "fact",
-            "word": s.get("word") if s["role"] == "fact" else snake(word),
+            "word": first["word"] if first is not s else s["word"] if own else snake(word),
             "type": kinds[0],
             "part": part or None,
             "meaning": s.get("meaning") or d.get("meaning", ""),
-        }
-        return out | {"word": first.get("word") or out["word"]}
+        } | ({"codes": known, "values": sorted(known.values())} if known else {})
 
     def codes(self, column, codes):
         known = self.truth["codes"].get(column, {})
@@ -80,10 +87,10 @@ class Admin:
             return d["suggested"]
         if not good:
             return []
-        words = {}
+        words, final = {}, picks(record, "column")
         for c, v in picks(record, "column", final=False).items():
-            if c.startswith(d["table"] + ".") and v.get("word"):
-                words[self.meaning(c)] = v["word"]
+            if c.startswith(d["table"] + ".") and (word := v.get("word") or final[c].get("word")):
+                words[self.meaning(c)] = word
         return [words[m] for m in good[0]]
 
     def printed_key(self, record, d):
@@ -105,6 +112,8 @@ class Admin:
         return meaning
 
     def rule(self, record, d):
+        if "pays" not in self.truth:
+            return None
         s, t = d["suggested"], self.truth["pays"]
         pair = lambda p: {"left": word_for(record, p[0]), "right": word_for(record, p[1])}  # noqa: E731
         same = lambda p, q: bool(p) and [columns_behind(record, p["left"]), columns_behind(record, p["right"])] == q  # noqa: E731
@@ -138,6 +147,22 @@ class Admin:
 
     def access(self, record, d):
         return "own" if self.truth["access"].startswith("own") else "all"
+
+    def compared(self, record):
+        """Word by word against the ontology that came with the data, if one did: (their word, did the model suggest what
+        is behind it, is it there after the review)."""
+        said = {d["id"]: (d["suggested"], record["answers"][d["id"]]) for d in record["decisions"]}
+
+        def there(at, by_itself):
+            _, now = said.get(f"column:{at}", (None, {"role": "skip"}))
+            _, target = said.get(f"link:{at}", (None, None))
+            as_it_was = all(s == a for s, a in (said[id] for id in (f"column:{at}", f"link:{at}") if id in said))
+            return (now["role"] == "fact" or now["role"] == "link" and bool(target)) and (as_it_was or not by_itself)
+
+        return [
+            (word, *(bool(columns) and all(there(c, by_itself) for c in columns) for by_itself in (True, False)))
+            for word, columns in self.truth.get("theirs", {}).items()
+        ]
 
     # ---------- documents ----------
 

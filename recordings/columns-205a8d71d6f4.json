@@ -1,0 +1,44 @@
+{
+ "job": "columns",
+ "think": true,
+ "seconds": 28.9,
+ "tokens": 994,
+ "prompt": "One row of the table \"catastrophe\" is: A named catastrophe event type tracked by the company. We call it Catastrophe.\nThe other tables hold: agreement_party_role: AgreementRole, A party's assigned role in a specific agreement during a given time period.; claim: Claim, A single insurance claim filed against an insurable object.; claim_amount: ClaimAmount, A specific dollar amount associated with a claim, categorized by type.; claim_coverage: ClaimCoverage, The link between a claim and the policy coverage detail that governs it.; expense_payment: ExpensePayment, A claim amount designated as an expense payment.; expense_reserve: ExpenseReserve, A claim amount designated as an expense reserve.; loss_payment: LossPayment, A claim amount designated as a loss payment.; loss_reserve: LossReserve, A claim amount designated as a loss reserve.; policy: Policy, An insurance policy issued to a customer for a defined term.; policy_amount: PolicyAmount, A specific dollar amount associated with a policy, categorized by type and coverage.; policy_coverage_detail: PolicyCoverage, A specific coverage line within a policy for an insurable object during a period.; premium: Premium, A policy amount designated as a premium.\n\nColumns of \"catastrophe\":\n  catastrophe_identifier (integer, 4 of 4 filled, 4 different, primary key): 1, 2, 3, 4\n  catastrophe_type_code (character varying, 0 of 4 filled, 0 different): \n  catastrophe_name (character varying, 4 of 4 filled, 4 different): Hurricane, Tornado, Flood, Fire\n  industry_catastrophe_code (character varying, 0 of 4 filled, 0 different): \n  company_catastrophe_code (character varying, 0 of 4 filled, 0 different): \n\nSample rows:\n  catastrophe_identifier=1, catastrophe_name=Hurricane\n  catastrophe_identifier=2, catastrophe_name=Tornado\n  catastrophe_identifier=3, catastrophe_name=Flood\n  catastrophe_identifier=4, catastrophe_name=Fire\n\nFor every column choose:\n- role:\n    row_id  a technical row number that means nothing outside this database\n    link    it points at a row of another table\n    fact    something true about the Catastrophe that people would ask about\n    skip    it only serves the software, such as the time a row was saved\n- word: for a fact, a short lower_snake_case English name that a person would understand without seeing the table, with abbreviations written out, like shipped_on or gross_weight. For a link, the part the other thing plays here, like sender or warehouse. If two columns are the two ends of one time span, or an amount and its currency, give both the SAME word.\n- type: for a fact, what kind of value it is.\n    string: a name or a short text\n    int: a whole number\n    decimal: a measured number, it may have a unit\n    bool: yes or no\n    date: one day\n    enum: one of a few fixed values\n    money: an amount, with its currency\n    masked_ref: an account, card or customer number, only the last four digits are kept\n    person_name: the name of a human\n    currency of a money\n    unit of a decimal\n    start of a period\n    end of a period\n    none: not a fact\n- meaning: one short line that says what the value tells you. If two columns share a word, say what they tell you together, and write the same line for both. Never repeat a value from the data.\n- codes: for a column with short codes, what each code means as one or two plain lower-case words. Look at the other columns of the same row to work it out.",
+ "reply": {
+  "catastrophe_identifier": {
+   "why": "It is the primary key of the table, a plain sequence number used only to point at a row.",
+   "role": "row_id",
+   "word": "catastrophe_identifier",
+   "type": "none",
+   "meaning": "Internal number that identifies a catastrophe record; it carries no business meaning on its own."
+  },
+  "catastrophe_type_code": {
+   "why": "It is a business code describing the kind of catastrophe, not a software artifact, but no values are present to decode.",
+   "role": "fact",
+   "word": "catastrophe_type_code",
+   "type": "string",
+   "meaning": "Short code standing for the type of catastrophe event being tracked; no values are recorded yet, so the code meanings are unknown."
+  },
+  "catastrophe_name": {
+   "why": "People would ask which catastrophe event is being tracked, and the name answers that directly.",
+   "role": "fact",
+   "word": "catastrophe_name",
+   "type": "string",
+   "meaning": "The plain-language name of the catastrophe event the company tracks."
+  },
+  "industry_catastrophe_code": {
+   "why": "It is a business identifier agreed with the wider industry, so it is a fact people would ask about.",
+   "role": "fact",
+   "word": "industry_catastrophe_code",
+   "type": "string",
+   "meaning": "Standard industry-wide code that identifies the catastrophe event; no values are recorded yet, so the code meanings are unknown."
+  },
+  "company_catastrophe_code": {
+   "why": "It is the company's own business code for the catastrophe, which people would ask about.",
+   "role": "fact",
+   "word": "company_catastrophe_code",
+   "type": "string",
+   "meaning": "The company's own code for the catastrophe event; no values are recorded yet, so the code meanings are unknown."
+  }
+ }
+}

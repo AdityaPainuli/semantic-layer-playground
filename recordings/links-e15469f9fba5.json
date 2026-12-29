@@ -1,0 +1,69 @@
+{
+ "job": "links",
+ "think": false,
+ "seconds": 17.0,
+ "tokens": 619,
+ "prompt": "Some columns point at a row of another table, but the database does not say which one.\nFor each column code listed the tables whose key holds every value of that column. With small row numbers several tables fit by accident, so the meaning has to decide.\n\nagreement_party_role: AgreementRole, A party's assigned role in a specific agreement during a given time period.\ncatastrophe: Catastrophe, A named catastrophe event type tracked by the company.\nclaim: Claim, A single insurance claim filed against an insurable object.\nclaim_amount: ClaimAmount, A specific dollar amount associated with a claim, categorized by type.\nclaim_coverage: ClaimCoverage, The link between a claim and the policy coverage detail that governs it.\nexpense_payment: ExpensePayment, A claim amount designated as an expense payment.\nexpense_reserve: ExpenseReserve, A claim amount designated as an expense reserve.\nloss_payment: LossPayment, A claim amount designated as a loss payment.\nloss_reserve: LossReserve, A claim amount designated as a loss reserve.\npolicy: Policy, An insurance policy issued to a customer for a defined term.\npolicy_amount: PolicyAmount, A specific dollar amount associated with a policy, categorized by type and coverage.\npolicy_coverage_detail: PolicyCoverage, A specific coverage line within a policy for an insurable object during a period.\npremium: Premium, A policy amount designated as a premium.\n\nagreement_party_role.agreement_identifier: agreement, It is a reference to the agreement the role belongs to, not a fact about the role itself.\n  fits: catastrophe.catastrophe_identifier, claim.claim_identifier, claim.insurable_object_identifier, claim.occurrence_identifier, claim_amount.claim_amount_identifier, claim_coverage.claim_identifier, policy.policy_identifier, policy_amount.policy_amount_identifier, policy_coverage_detail.policy_coverage_detail_identifier\nagreement_party_role.party_identifier: party, It is a reference to the party taking the role, not a fact about the role itself.\n  fits: catastrophe.catastrophe_identifier, claim.claim_identifier, claim.insurable_object_identifier, claim.occurrence_identifier, claim_amount.claim_amount_identifier, claim_coverage.claim_identifier, policy.policy_identifier, policy_amount.policy_amount_identifier, policy_coverage_detail.policy_coverage_detail_identifier\nclaim.insurable_object_identifier: insurable_object, It points at the insured item the claim was filed against, so it is a link to another thing.\n  fits: catastrophe.catastrophe_identifier, claim.claim_identifier, claim.occurrence_identifier, claim_amount.claim_amount_identifier, claim_coverage.claim_identifier, policy.policy_identifier, policy_amount.policy_amount_identifier, policy_coverage_detail.policy_coverage_detail_identifier\nclaim.occurrence_identifier: occurrence, It points at the single event that caused the claim, so it is a link to another thing.\n  fits: catastrophe.catastrophe_identifier, claim.claim_identifier, claim.insurable_object_identifier, claim_amount.claim_amount_identifier, claim_coverage.claim_identifier, policy.policy_identifier, policy_amount.policy_amount_identifier, policy_coverage_detail.policy_coverage_detail_identifier\nclaim_amount.claim_offer_identifier: claim_offer, link\n  fits: nothing\nexpense_payment.claim_amount_identifier: claim_amount, It is the primary key of this table and matches the identifier of a claim amount row, so it is a pointer to another table rather than a fact of its own.\n  fits: claim_amount.claim_amount_identifier, policy_amount.policy_amount_identifier, premium.policy_amount_identifier\nexpense_reserve.claim_amount_identifier: claim_amount, It is the key of this row and also points to the claim amount it describes, so it is a link rather than a fact.\n  fits: claim_amount.claim_amount_identifier, policy_amount.policy_amount_identifier, policy_coverage_detail.policy_coverage_detail_identifier, premium.policy_amount_identifier\nloss_payment.claim_amount_identifier: claim_amount, It is the primary key of this table and points at a row of claim_amount, so it is a link rather than a fact of its own.\n  fits: claim_amount.claim_amount_identifier, policy_amount.policy_amount_identifier\nloss_reserve.claim_amount_identifier: claim_amount, It is the key that ties a loss reserve back to the specific claim amount it was set aside for, so it points at another table rather than describing the reserve itself.\n  fits: claim_amount.claim_amount_identifier, policy_amount.policy_amount_identifier, policy_coverage_detail.policy_coverage_detail_identifier\npolicy.geographic_location_identifier: location, It is an identifier that points at a location record rather than holding a business value itself.\n  fits: nothing\npolicy_amount.geographic_location_identifier: location, It points at the geographic location the amount belongs to, but is never filled in.\n  fits: nothing\npolicy_amount.insurable_object_identifier: insurable_object, It would point at the insured item, but is never filled in.\n  fits: nothing\npolicy_coverage_detail.coverage_identifier: coverage, It points at the coverage definition the line is written against.\n  fits: nothing\npolicy_coverage_detail.insurable_object_identifier: insurable_object, It points at the insured thing this coverage protects.\n  fits: catastrophe.catastrophe_identifier, claim.claim_identifier, claim.insurable_object_identifier, claim.occurrence_identifier, claim_amount.claim_amount_identifier, claim_coverage.claim_identifier, policy.policy_identifier, policy_amount.policy_amount_identifier, policy_coverage_detail.policy_coverage_detail_identifier\npolicy_coverage_detail.policy_identifier: policy, It points at the policy the coverage line sits inside.\n  fits: catastrophe.catastrophe_identifier, claim.claim_identifier, claim.insurable_object_identifier, claim.occurrence_identifier, claim_amount.claim_amount_identifier, claim_coverage.claim_identifier, policy.policy_identifier, policy_amount.policy_amount_identifier, policy_coverage_detail.policy_coverage_detail_identifier\n\nPick the right target for each column, or none. In \"why\", say in one short sentence what the column means and why the other tables that fit are an accident.",
+ "reply": {
+  "agreement_party_role.agreement_identifier": {
+   "why": "It is a reference to the agreement the role belongs to, not a fact about the role itself.",
+   "target": "policy.policy_identifier"
+  },
+  "agreement_party_role.party_identifier": {
+   "why": "It is a reference to the party taking the role, not a fact about the role itself.",
+   "target": "policy.policy_identifier"
+  },
+  "claim.insurable_object_identifier": {
+   "why": "It points at the insured item the claim was filed against, so it is a link to another thing.",
+   "target": "policy_coverage_detail.policy_coverage_detail_identifier"
+  },
+  "claim.occurrence_identifier": {
+   "why": "It points at the single event that caused the claim, so it is a link to another thing.",
+   "target": "catastrophe.catastrophe_identifier"
+  },
+  "claim_amount.claim_offer_identifier": {
+   "why": "It is a link to a claim offer, but no table in the database holds claim offer keys.",
+   "target": "none"
+  },
+  "expense_payment.claim_amount_identifier": {
+   "why": "It is the primary key of this table and matches the identifier of a claim amount row, so it is a pointer to another table rather than a fact of its own.",
+   "target": "claim_amount.claim_amount_identifier"
+  },
+  "expense_reserve.claim_amount_identifier": {
+   "why": "It is the key of this row and also points to the claim amount it describes, so it is a link rather than a fact.",
+   "target": "claim_amount.claim_amount_identifier"
+  },
+  "loss_payment.claim_amount_identifier": {
+   "why": "It is the primary key of this table and points at a row of claim_amount, so it is a link rather than a fact of its own.",
+   "target": "claim_amount.claim_amount_identifier"
+  },
+  "loss_reserve.claim_amount_identifier": {
+   "why": "It is the key that ties a loss reserve back to the specific claim amount it was set aside for, so it points at another table rather than describing the reserve itself.",
+   "target": "claim_amount.claim_amount_identifier"
+  },
+  "policy.geographic_location_identifier": {
+   "why": "It is an identifier that points at a location record rather than holding a business value itself.",
+   "target": "none"
+  },
+  "policy_amount.geographic_location_identifier": {
+   "why": "It points at the geographic location the amount belongs to, but is never filled in.",
+   "target": "none"
+  },
+  "policy_amount.insurable_object_identifier": {
+   "why": "It would point at the insured item, but is never filled in.",
+   "target": "none"
+  },
+  "policy_coverage_detail.coverage_identifier": {
+   "why": "It points at the coverage definition the line is written against.",
+   "target": "none"
+  },
+  "policy_coverage_detail.insurable_object_identifier": {
+   "why": "It points at the insured thing this coverage protects.",
+   "target": "claim.insurable_object_identifier"
+  },
+  "policy_coverage_detail.policy_identifier": {
+   "why": "It points at the policy the coverage line sits inside.",
+   "target": "policy.policy_identifier"
+  }
+ }
+}

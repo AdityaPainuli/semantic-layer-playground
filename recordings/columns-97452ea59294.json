@@ -1,0 +1,107 @@
+{
+ "job": "columns",
+ "think": true,
+ "seconds": 142.2,
+ "tokens": 5301,
+ "prompt": "One row of the table \"claim\" is: A single insurance claim filed against an insurable object. We call it Claim.\nThe other tables hold: agreement_party_role: AgreementRole, A party's assigned role in a specific agreement during a given time period.; catastrophe: Catastrophe, A named catastrophe event type tracked by the company.; claim_amount: ClaimAmount, A specific dollar amount associated with a claim, categorized by type.; claim_coverage: ClaimCoverage, The link between a claim and the policy coverage detail that governs it.; expense_payment: ExpensePayment, A claim amount designated as an expense payment.; expense_reserve: ExpenseReserve, A claim amount designated as an expense reserve.; loss_payment: LossPayment, A claim amount designated as a loss payment.; loss_reserve: LossReserve, A claim amount designated as a loss reserve.; policy: Policy, An insurance policy issued to a customer for a defined term.; policy_amount: PolicyAmount, A specific dollar amount associated with a policy, categorized by type and coverage.; policy_coverage_detail: PolicyCoverage, A specific coverage line within a policy for an insurable object during a period.; premium: Premium, A policy amount designated as a premium.\n\nColumns of \"claim\":\n  claim_identifier (integer, 2 of 2 filled, 2 different, primary key): 1, 2\n  catastrophe_identifier (integer, 2 of 2 filled, 1 different, declared link to catastrophe.catastrophe_identifier): 4\n  claim_description (character varying, 0 of 2 filled, 0 different): \n  claims_made_date (timestamp without time zone, 0 of 2 filled, 0 different): \n  company_claim_number (character varying, 2 of 2 filled, 2 different): 12312701, 12312702\n  company_subclaim_number (character varying, 0 of 2 filled, 0 different): \n  insurable_object_identifier (integer, 2 of 2 filled, 2 different): 1, 2\n  occurrence_identifier (integer, 2 of 2 filled, 2 different): 1, 2\n  entry_into_claims_made_program_date (timestamp without time zone, 0 of 2 filled, 0 different): \n  claim_open_date (timestamp without time zone, 2 of 2 filled, 2 different): 2019-01-15 00:00:00, 2019-06-02 00:00:00\n  claim_close_date (timestamp without time zone, 2 of 2 filled, 2 different): 2019-01-31 00:00:00, 2019-06-27 00:00:00\n  claim_reopen_date (timestamp without time zone, 0 of 2 filled, 0 different): \n  claim_status_code (character varying, 0 of 2 filled, 0 different): \n  claim_reported_date (timestamp without time zone, 0 of 2 filled, 0 different): \n\nSample rows:\n  claim_identifier=1, catastrophe_identifier=4, company_claim_number=12312701, insurable_object_identifier=1, occurrence_identifier=1, claim_open_date=2019-01-15 00:00:00, claim_close_date=2019-01-31 00:00:00\n  claim_identifier=2, catastrophe_identifier=4, company_claim_number=12312702, insurable_object_identifier=2, occurrence_identifier=2, claim_open_date=2019-06-02 00:00:00, claim_close_date=2019-06-27 00:00:00\n\nFor every column choose:\n- role:\n    row_id  a technical row number that means nothing outside this database\n    link    it points at a row of another table\n    fact    something true about the Claim that people would ask about\n    skip    it only serves the software, such as the time a row was saved\n- word: for a fact, a short lower_snake_case English name that a person would understand without seeing the table, with abbreviations written out, like shipped_on or gross_weight. For a link, the part the other thing plays here, like sender or warehouse. If two columns are the two ends of one time span, or an amount and its currency, give both the SAME word.\n- type: for a fact, what kind of value it is.\n    string: a name or a short text\n    int: a whole number\n    decimal: a measured number, it may have a unit\n    bool: yes or no\n    date: one day\n    enum: one of a few fixed values\n    money: an amount, with its currency\n    masked_ref: an account, card or customer number, only the last four digits are kept\n    person_name: the name of a human\n    currency of a money\n    unit of a decimal\n    start of a period\n    end of a period\n    none: not a fact\n- meaning: one short line that says what the value tells you. If two columns share a word, say what they tell you together, and write the same line for both. Never repeat a value from the data.\n- codes: for a column with short codes, what each code means as one or two plain lower-case words. Look at the other columns of the same row to work it out.",
+ "reply": {
+  "claim_identifier": {
+   "why": "It is a plain internal number that only numbers the rows of this table; it carries no business meaning on its own, even though other claim detail tables hang off it.",
+   "role": "row_id",
+   "word": "none",
+   "type": "none",
+   "meaning": "Internal number that identifies this claim row inside the database; other claim detail tables use it to attach amounts and coverages to the claim."
+  },
+  "catastrophe_identifier": {
+   "why": "It is a declared link to the catastrophe table, naming the catastrophe event type the claim belongs to.",
+   "role": "link",
+   "word": "catastrophe",
+   "type": "none",
+   "meaning": "The named catastrophe event type that this claim is tied to."
+  },
+  "claim_description": {
+   "why": "It is a free-text note about the claim that a person would read and ask about.",
+   "role": "fact",
+   "word": "description",
+   "type": "string",
+   "meaning": "A written note describing what the claim was about."
+  },
+  "claims_made_date": {
+   "why": "It records when the claim was made, which matters for claims-made coverage.",
+   "role": "fact",
+   "word": "claims_made_on",
+   "type": "date",
+   "meaning": "The day the claim was made for claims-made coverage purposes."
+  },
+  "company_claim_number": {
+   "why": "It is the company's own reference number for the claim, something people quote when talking about it.",
+   "role": "fact",
+   "word": "claim_number",
+   "type": "string",
+   "meaning": "The company's own reference number for this claim."
+  },
+  "company_subclaim_number": {
+   "why": "It is the company's reference number for a part of a claim, a business identifier rather than a software artefact.",
+   "role": "fact",
+   "word": "subclaim_number",
+   "type": "string",
+   "meaning": "The company's reference number for a separate part of the claim when it is split into sub-claims."
+  },
+  "insurable_object_identifier": {
+   "why": "It points at the insured item the claim was filed against, so it is a link to another thing.",
+   "role": "link",
+   "word": "insurable_object",
+   "type": "none",
+   "meaning": "The insured item or property that this claim was filed against."
+  },
+  "occurrence_identifier": {
+   "why": "It points at the single event that caused the claim, so it is a link to another thing.",
+   "role": "link",
+   "word": "occurrence",
+   "type": "none",
+   "meaning": "The single event or incident that gave rise to this claim."
+  },
+  "entry_into_claims_made_program_date": {
+   "why": "It records when the claim entered the claims-made reporting programme, a business fact about the claim.",
+   "role": "fact",
+   "word": "entered_claims_made_program_on",
+   "type": "date",
+   "meaning": "The day the claim was entered into the claims-made reporting programme."
+  },
+  "claim_open_date": {
+   "why": "It is the start of the period during which the claim was being handled.",
+   "role": "fact",
+   "word": "claim_open_date",
+   "type": "start of a period",
+   "meaning": "The day the claim was opened; together with the close date it shows the span the claim was being handled."
+  },
+  "claim_close_date": {
+   "why": "It is the end of the period during which the claim was being handled.",
+   "role": "fact",
+   "word": "claim_open_date",
+   "type": "end of a period",
+   "meaning": "The day the claim was closed; together with the open date it shows the span the claim was being handled."
+  },
+  "claim_reopen_date": {
+   "why": "It records when a closed claim was reopened, a business fact about the claim's handling.",
+   "role": "fact",
+   "word": "claim_reopen_date",
+   "type": "date",
+   "meaning": "The day a previously closed claim was reopened."
+  },
+  "claim_status_code": {
+   "why": "It states the current state of the claim, which is a business question people ask.",
+   "role": "fact",
+   "word": "claim_status",
+   "type": "enum",
+   "meaning": "Whether the claim is still being handled or has been finished."
+  },
+  "claim_reported_date": {
+   "why": "It records when the loss was first reported to the company, a business fact about the claim.",
+   "role": "fact",
+   "word": "claim_reported_on",
+   "type": "date",
+   "meaning": "The day the loss was first reported to the company."
+  }
+ }
+}

@@ -1,0 +1,14 @@
+# A made-up library, small enough to work out every answer by hand. Only the tests use it.
+workspace = "library"
+domain = "library"
+publisher = "org:library"
+today = "2026-01-05"
+members = []
+
+[locale]
+currency = "EUR"
+date_order = "DMY"
+
+[[source]]
+id = "library-db"
+connector = "database"

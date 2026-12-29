@@ -1,6 +1,7 @@
 """Value types. Turns what a source holds into one form, so values from two sources can be compared."""
 
 import re
+import unicodedata
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -26,7 +27,11 @@ PARTS = {"money": {"currency": "string"}, "decimal": {"unit": "string"}, "period
 
 CURRENCY_SIGNS = {"INR": ("rs", "rs.", "inr", "₹"), "USD": ("usd", "us$", "$"), "EUR": ("eur", "€"), "GBP": ("gbp", "£")}
 TITLES = {"mr", "mrs", "ms", "miss", "dr", "shri", "smt"}
-NUMBER = r"-?\d[\d,]*(?:\.\d+)?"
+EUROPEAN = r"-?(?:\d{1,3}(?:\.\d{3})+,\d+|\d{1,3}(?:\.\d{3}){2,}|\d+,\d{1,2})"  # 1.234,50 and 12,50
+NUMBER = rf"(?:{EUROPEAN}|-?\d[\d,]*(?:\.\d+)?)"
+# What stands between two words. A sign at the end of a word belongs to it: A+ is not A, and C# is not C.
+BETWEEN = re.compile(r"(?:(?<![^\W_])(?<![+#-])[+#-]+|[^\w+#-]|_|[+#-]+(?=[^\W_]))+")
+BETWEEN_SQL = "(?:(?<![[:alnum:]+#-])[+#-]+|[^[:alnum:]+#-]|[+#-]+(?=[[:alnum:]]))+"
 
 
 class NotReadable(ValueError):
@@ -43,12 +48,15 @@ def pascal(text):
 
 def norm(text):
     """Letters and digits only, lower case. "KV-2610" and "kv 2610" are the same."""
-    return re.sub(r"[\W_]+", " ", str(text).lower()).strip()
+    text = str(text).lower()
+    if not text.isascii():  # a database does not take the 2 of mm² for a letter
+        text = "".join(" " if unicodedata.category(c) == "No" else c for c in text)
+    return BETWEEN.sub(" ", text).strip()
 
 
 def norm_sql(column):
     """The same rule as norm(), for a database column."""
-    return f"trim(regexp_replace(lower({column}::text), '[^[:alnum:]]+', ' ', 'g'))"
+    return f"trim(regexp_replace(lower({column}::text), '{BETWEEN_SQL}', ' ', 'g'))"
 
 
 def name_sql(column):
@@ -94,6 +102,13 @@ def parse_date(raw, order="DMY"):
     return date(year, *((b, a) if order == "DMY" else (a, b)))
 
 
+def to_number(text):
+    """1,234.50 as well as 1.234,50. A comma with one or two digits after it marks no thousands."""
+    if re.fullmatch(EUROPEAN, text):
+        text = text.replace(".", "").replace(",", ".")
+    return Decimal(text.replace(",", ""))
+
+
 def parse_money(raw, locale):
     text = str(raw).strip()
     found = re.fullmatch(rf"(?P<before>[^\d-]*)(?P<number>{NUMBER})(?P<after>\D*)", text)
@@ -103,7 +118,7 @@ def parse_money(raw, locale):
     currency = next((c for c, signs in CURRENCY_SIGNS.items() if sign in signs), None) if sign else locale.get("currency")
     if not currency:
         raise NotReadable(f"'{text}' has a sign this mapping does not know")
-    return Decimal(found["number"].replace(",", "")), currency
+    return to_number(found["number"]), currency
 
 
 def parse(kind, raw, locale):
@@ -118,7 +133,7 @@ def parse(kind, raw, locale):
         found = re.fullmatch(rf"({NUMBER})\s*(\D*)", text)
         if not found:
             raise NotReadable(f"'{text}' is not a number")
-        return {"": Decimal(found[1].replace(",", ""))} | ({"unit": found[2].strip()} if found[2].strip() else {})
+        return {"": to_number(found[1])} | ({"unit": found[2].strip()} if found[2].strip() else {})
     if kind == "int":
         return {"": int(text.replace(",", ""))}
     if kind == "date":

@@ -14,7 +14,7 @@ from semlayer.context.rules import words_of
 from semlayer.evaluate import wordings
 from semlayer.knowledge import store as knowledge
 from semlayer.models.router import NoModel, NotAllowed
-from semlayer.onboarding import flow
+from semlayer.onboarding import dictionary, flow
 from semlayer.onboarding.build import Problem
 from semlayer.onboarding.simulated import NAME, Admin
 from semlayer.packs import store
@@ -67,9 +67,9 @@ def keep(record, stage):
 @app.get("/api/state")
 def state():
     with knowledge.system() as db:
-        sources = []
+        sources, by_dictionary = [], dictionary.path().exists() and store.installed(db)
         for s in config.WORKSPACE["source"]:
-            stage, record = saved(db, s["id"])
+            stage, record = ("signed", None) if by_dictionary else saved(db, s["id"])
             c = connect(s["id"])
             sources.append({"id": s["id"], "connector": s["connector"], "mode": c.mode, "stage": stage, "record": record})
         files = db.execute("select name, source, status, reasons from files where status <> 'gone' order by name").fetchall()
@@ -86,6 +86,8 @@ def state():
 
 @app.post("/api/sources/{id}/suggest")
 def suggest(id: str):
+    if dictionary.path().exists():
+        return {"stage": "signed", "packs": [name(p) for p in dictionary.onboard(id, lambda _: None)]}
     with knowledge.system() as db:
         packs, (stage, _) = store.installed(db), saved(db, id)
     if stage == "signed":
@@ -102,6 +104,7 @@ def answers(id: str, said: dict):
     for key, value in said.items():
         if key in ids:
             record["answers"][key], record["by"][key] = value, "you"
+    flow.follow_ups(record)
     return keep(record, "suggested")
 
 

@@ -32,6 +32,16 @@ class Database:
             out.setdefault(r["t"], {})[r["c"]] = r["d"]
         return out
 
+    def never_empty(self):
+        """The columns the database does not let anyone leave empty: {table.column}."""
+        return {
+            f"{r['t']}.{r['c']}"
+            for r in self.run(
+                "select table_name t, column_name c from information_schema.columns "
+                "where table_schema = 'public' and is_nullable = 'NO'"
+            )
+        }
+
     def keys(self):
         """Primary keys and the links the database declares itself."""
         primary, links = {}, {}

@@ -58,10 +58,43 @@ class Domain:
         return out
 
     def may_be_empty(self, cls, word):
-        """Is empty a normal value? A name or number that not every record has. Any other empty value is one nobody knows."""
+        """Is empty a normal value? A name or number that not every record has, or a word where the ontology says what empty
+        means, such as "not back yet". Any other empty value is one nobody knows."""
         end, field = self.end_of(cls, word)
-        about = self.field(end, field)
-        return about.get("type") in ("string", "masked_ref") and not about.get("required")
+        about = self.field(end, field) or self.classes[end].get("refs", {}).get(field, {})
+        return bool(about.get("empty")) or about.get("type") in ("string", "masked_ref") and not about.get("required")
+
+    def empty_means(self, cls, word):
+        """What an empty value says, such as "no deposit was taken", if the ontology knows that."""
+        return self.field(*self.end_of(cls, word)).get("empty")
+
+    def empty_is_zero(self, cls, word):
+        """No discount is a discount of 0. A price that nobody has set yet is not a price of 0. None if nobody said."""
+        return self.field(*self.end_of(cls, word)).get("empty_is_zero")
+
+    def part_of(self, cls, link):
+        """Does it fall with the thing at the end of this link, such as the line of an order that was cancelled? None if
+        nobody said."""
+        return self.classes[cls]["refs"][link].get("part_of")
+
+    def runs(self, cls):
+        """From when to when a thing holds, such as a contract: {"from": word, "until": word, "last_day_counts": yes or no}."""
+        return self.classes[cls].get("runs")
+
+    def did_not_happen(self, cls, word):
+        """{value: "called off" or "not yet"} for the values that say that nothing came of it so far: a cancelled booking."""
+        field = self.field(cls, word)
+        states = field.get("did_not_happen", {})
+        return {v: states[v] for v in field.get("values", []) if v in states}
+
+    def taken_off(self, cls):
+        """{word: the values with which an amount goes the other way}, such as a refund among the payments."""
+        return {w: f["taken_off"] for w, f in self.classes[cls]["fields"].items() if f.get("taken_off")}
+
+    def pays_off(self, cls):
+        """{amount: (link, what gets smaller by it)}, such as the payment for an order: an amount of the order, or its lines."""
+        fields = self.classes[cls]["fields"].items()
+        return {w: (f["pays_off"]["link"], f["pays_off"]["what"]) for w, f in fields if f.get("pays_off")}
 
     def terms_of(self, cls):
         """Everyday words for records in a certain state, such as late: {term: what it means}."""

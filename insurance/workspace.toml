@@ -1,0 +1,14 @@
+# A second workspace, with a public insurance benchmark in it. data/NOTICE.md says where it comes from.
+workspace = "acme"
+domain = "insurance"
+publisher = "org:acme"
+today = "2020-06-30"   # the last policy of the set ends a month before
+members = []
+
+[locale]
+currency = "USD"       # no column says so
+date_order = "MDY"
+
+[[source]]
+id = "insurance-db"
+connector = "database"

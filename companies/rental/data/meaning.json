@@ -1,0 +1,175 @@
+{
+  "company": "Rents bicycles from several stations in one city, to members on a monthly plan and to day guests, and repairs its own bikes in a workshop.",
+  "today": "2026-09-14",
+  "currency": "EUR",
+  "tables": {
+    "station": {
+      "one_row_is": "one place in the city where customers pick up bikes and bring them back",
+      "told_apart_by": ["name"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "code": {"kind": "text", "meaning": "Three letters that stand for the station on lists and labels."},
+        "name": {"kind": "text", "meaning": "What everybody calls the station."},
+        "address": {"kind": "text", "meaning": "Street and house number."},
+        "docks": {"kind": "whole number", "meaning": "How many bikes can be parked there."},
+        "opened_on": {"kind": "date", "meaning": "The day the station opened. For a planned station this day is still to come."},
+        "closed_on": {"kind": "date", "meaning": "The last day the station was open.", "empty_means": "the station has not been closed"},
+        "manager_id": {"kind": "link", "meaning": "The employee who runs the station now.", "empty_means": "nobody runs the station at the moment"}
+      }
+    },
+    "employee": {
+      "one_row_is": "one person who works or has worked for the company",
+      "told_apart_by": ["staff_no"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "staff_no": {"kind": "text", "meaning": "The number on the staff card."},
+        "full_name": {"kind": "person name", "meaning": "First and last name."},
+        "job": {"kind": "fixed values", "meaning": "What the person does: runs a station as its manager, hands out bikes at the counter, repairs bikes as a mechanic, or works in the office.", "values": {"manager": "manager", "counter": "counter", "mechanic": "mechanic", "office": "office"}},
+        "station_id": {"kind": "link", "meaning": "The station the person works at. For somebody who has left it is the last one.", "empty_means": "the person does not belong to one station: mechanics, office staff and those who help out wherever they are needed"},
+        "hired_on": {"kind": "date", "meaning": "The first day of work."},
+        "left_on": {"kind": "date", "meaning": "The last day of work. It can still be to come when somebody has given notice.", "empty_means": "the person works here and no last day is agreed"}
+      }
+    },
+    "customer": {
+      "one_row_is": "one person who registered with us to rent bikes, as a member or as a day guest",
+      "told_apart_by": ["customer_no"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "customer_no": {"kind": "text", "meaning": "The number on the customer card."},
+        "full_name": {"kind": "person name", "meaning": "First and last name. Two customers can have the same name."},
+        "email": {"kind": "text", "meaning": "The email address the customer gave us."},
+        "phone": {"kind": "text", "meaning": "The phone number the customer gave us, with the country code."},
+        "country": {"kind": "fixed values", "meaning": "The country the customer lives in.", "values": {"NL": "Netherlands", "DE": "Germany", "BE": "Belgium", "FR": "France", "GB": "United Kingdom", "DK": "Denmark", "ES": "Spain", "US": "United States"}},
+        "newsletter": {"kind": "yes or no", "meaning": "Whether the customer wants to get our newsletter."},
+        "registered_on": {"kind": "date", "meaning": "The day the customer registered with us."}
+      }
+    },
+    "membership": {
+      "one_row_is": "one stretch of time in which one customer is on one plan; a change of plan or a new price starts a new row",
+      "told_apart_by": ["customer_id", "started_on"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "customer_id": {"kind": "link", "meaning": "The customer who is the member."},
+        "plan": {"kind": "fixed values", "meaning": "The plan the member is on.", "values": {"Basic": "Basic", "Plus": "Plus", "Family": "Family"}},
+        "monthly_fee": {"kind": "money", "meaning": "What this member pays per month for this membership. It stays as it was on the first day, so two members on the same plan can pay different fees."},
+        "started_on": {"kind": "date", "meaning": "The first day of the membership. It can still be to come when the membership was sold ahead of time."},
+        "ended_on": {"kind": "date", "meaning": "The last day of the membership, which still counts. It can still be to come when the member has given notice.", "empty_means": "no end is agreed, the membership goes on"},
+        "sold_at_id": {"kind": "link", "meaning": "The station where the membership was sold.", "empty_means": "it was bought online"}
+      }
+    },
+    "bike_model": {
+      "one_row_is": "one kind of bike on our price list",
+      "told_apart_by": ["maker", "name"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "maker": {"kind": "text", "meaning": "The company that builds the bike."},
+        "name": {"kind": "text", "meaning": "What the maker calls the model. Two makers can use the same name."},
+        "category": {"kind": "fixed values", "meaning": "What sort of bike it is.", "values": {"city": "city", "touring": "touring", "cargo": "cargo", "kids": "kids", "tandem": "tandem", "folding": "folding"}},
+        "electric": {"kind": "yes or no", "meaning": "Whether it is an e-bike, with a motor and a battery."},
+        "guest_rate": {"kind": "money", "meaning": "What a day guest pays per day at today's prices."},
+        "member_rate": {"kind": "money", "meaning": "What a member pays per day at today's prices."}
+      }
+    },
+    "bike": {
+      "one_row_is": "one bike that we bought",
+      "told_apart_by": ["bike_no"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "bike_no": {"kind": "text", "meaning": "The number painted on the frame."},
+        "model_id": {"kind": "link", "meaning": "Which model the bike is."},
+        "station_id": {"kind": "link", "meaning": "The station where the bike is at home.", "empty_means": "the bike has no home station, because it is new and not in use yet or because it has been retired"},
+        "status": {"kind": "fixed values", "meaning": "What is going on with the bike today.", "values": {"A": "ready to rent", "R": "out with a customer", "W": "in the workshop", "N": "new, not in use yet", "X": "retired, no longer in the fleet"}},
+        "bought_on": {"kind": "date", "meaning": "The day we bought the bike."},
+        "price_paid": {"kind": "money", "meaning": "What we paid for the bike."},
+        "retired_on": {"kind": "date", "meaning": "The day the bike was taken out of the fleet.", "empty_means": "the bike is still in the fleet"}
+      }
+    },
+    "rental": {
+      "one_row_is": "one booking or rental of one customer, for one or more bikes",
+      "told_apart_by": ["rental_no"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "rental_no": {"kind": "text", "meaning": "The number on the rental slip."},
+        "customer_id": {"kind": "link", "meaning": "The customer who rents the bikes."},
+        "tariff": {"kind": "fixed values", "meaning": "Whose prices apply. The member prices are for customers whose membership runs on the day of pick-up, everybody else is a day guest.", "values": {"member": "member", "guest": "guest"}},
+        "channel": {"kind": "fixed values", "meaning": "How the booking reached us: at the counter, on our website or by phone.", "values": {"counter": "counter", "web": "web", "phone": "phone"}},
+        "status": {"kind": "fixed values", "meaning": "Where the rental stands today.", "values": {"B": "booked, not picked up yet", "O": "out, the customer has the bikes", "C": "closed, the bikes are back", "X": "cancelled before pick-up"}},
+        "booked_on": {"kind": "date", "meaning": "The day the booking was made."},
+        "pickup_on": {"kind": "date", "meaning": "The day the bikes were picked up. If that has not happened, or never will because the booking was cancelled, it is the day that was agreed."},
+        "due_on": {"kind": "date", "meaning": "The day the bikes have to be back. Bikes that come back on this day are in time."},
+        "returned_on": {"kind": "date", "meaning": "The day the bikes came back, all of them together.", "empty_means": "the bikes are still out, or they were not picked up"},
+        "cancelled_on": {"kind": "date", "meaning": "The day the customer cancelled the booking.", "empty_means": "the booking was not cancelled"},
+        "pickup_station_id": {"kind": "link", "meaning": "The station where the bikes are picked up."},
+        "return_station_id": {"kind": "link", "meaning": "The station where the bikes were brought back. It can be another one than the station of pick-up.", "empty_means": "the bikes are still out, or they were not picked up"},
+        "handed_out_by": {"kind": "link", "meaning": "The employee who handed out the bikes.", "empty_means": "the bikes were not handed out"},
+        "deposit": {"kind": "money", "meaning": "Security money for all bikes of the rental together. The customer leaves it with us at pick-up and gets it back on return. It is not part of the payments.", "empty_means": "no deposit is asked, members do not leave one"}
+      }
+    },
+    "rental_item": {
+      "one_row_is": "one bike on one rental",
+      "told_apart_by": ["rental_id", "bike_id"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "rental_id": {"kind": "link", "meaning": "The rental the bike is on."},
+        "bike_id": {"kind": "link", "meaning": "The bike that is rented."},
+        "days": {"kind": "whole number", "meaning": "How many days the bike is booked for, the first and the last day included."},
+        "day_rate": {"kind": "money", "meaning": "The price per day that was agreed for this bike."},
+        "charge": {"kind": "money", "meaning": "What we charge for this bike for the whole rental: days times price per day, 10 percent less from five days on. For a cancelled booking nothing has to be paid."}
+      }
+    },
+    "payment": {
+      "one_row_is": "one payment from a customer for a rental, or one refund to a customer",
+      "told_apart_by": ["receipt_no"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "receipt_no": {"kind": "text", "meaning": "The number on the receipt."},
+        "rental_id": {"kind": "link", "meaning": "The rental the money is for."},
+        "kind": {"kind": "fixed values", "meaning": "Which way the money went.", "values": {"P": "payment from the customer", "R": "refund to the customer"}},
+        "method": {"kind": "fixed values", "meaning": "How the money was paid or given back.", "values": {"card": "card", "cash": "cash", "online": "online"}},
+        "paid_on": {"kind": "date", "meaning": "The day the money was paid or given back."},
+        "amount": {"kind": "money", "meaning": "How much money it was. It is always above zero, for a refund too."}
+      }
+    },
+    "repair_order": {
+      "one_row_is": "one repair of one bike in our workshop",
+      "told_apart_by": ["order_no"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "order_no": {"kind": "text", "meaning": "The number on the work slip."},
+        "bike_id": {"kind": "link", "meaning": "The bike that needs the repair."},
+        "rental_id": {"kind": "link", "meaning": "The rental on which the bike was damaged.", "empty_means": "our own staff found the fault, it did not happen on a rental"},
+        "fault": {"kind": "fixed values", "meaning": "What is broken.", "values": {"brakes": "brakes", "flat tyre": "flat tyre", "chain": "chain", "battery": "battery", "wheel": "wheel", "lights": "lights", "frame": "frame"}},
+        "reported_on": {"kind": "date", "meaning": "The day the fault was reported. From then on the bike is in the workshop."},
+        "started_on": {"kind": "date", "meaning": "The day the work on the bike began.", "empty_means": "the work has not begun yet"},
+        "finished_on": {"kind": "date", "meaning": "The day the repair was done and the bike could go back out.", "empty_means": "the repair is not finished yet"},
+        "mechanic_id": {"kind": "link", "meaning": "The mechanic who does the repair.", "empty_means": "no mechanic has taken the repair yet"},
+        "labour_hours": {"kind": "number", "meaning": "How many hours the mechanic worked on it.", "empty_means": "the repair is not finished yet"},
+        "labour_cost": {"kind": "money", "meaning": "What the hours of work cost us, without the parts.", "empty_means": "the repair is not finished yet"}
+      }
+    },
+    "part": {
+      "one_row_is": "one kind of spare part for the workshop",
+      "told_apart_by": ["part_no"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "part_no": {"kind": "text", "meaning": "Our number for the part, as written on the shelf."},
+        "name": {"kind": "text", "meaning": "What the part is called. Parts of another size or type can have the same name."},
+        "supplier": {"kind": "text", "meaning": "The company we buy the part from."},
+        "unit_cost": {"kind": "money", "meaning": "What one piece costs us today."},
+        "in_stock": {"kind": "whole number", "meaning": "How many pieces are on the shelf today."},
+        "reorder_level": {"kind": "whole number", "meaning": "When this many pieces or fewer are left, the part has to be ordered again.", "empty_means": "we do not keep the part on the shelf, it is only bought when a repair needs it"}
+      }
+    },
+    "repair_part": {
+      "one_row_is": "one kind of part used in one repair",
+      "told_apart_by": ["order_id", "part_id"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "order_id": {"kind": "link", "meaning": "The repair the part was used in."},
+        "part_id": {"kind": "link", "meaning": "The part that was used."},
+        "qty": {"kind": "whole number", "meaning": "How many pieces were used."},
+        "unit_cost": {"kind": "money", "meaning": "What one piece cost us at the time of the repair."}
+      }
+    }
+  }
+}

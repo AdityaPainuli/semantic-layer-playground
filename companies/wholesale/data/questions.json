@@ -1,0 +1,164 @@
+{
+ "new company": [
+  {
+   "ask": "How many restaurants, how many hotels and how many shops do we have as customers right now?",
+   "sql": "select customer_type, count(*) as customers from customer where closed_on is null group by customer_type order by customer_type"
+  },
+  {
+   "ask": "Which invoices are overdue? I need the invoice number, the customer and their city, and how much is still open.",
+   "sql": "select i.invoice_no, c.name, c.city, i.amount - coalesce(p.paid, 0) as still_open from invoice i join sales_order o on o.id = i.sales_order_id join customer c on c.id = o.customer_id left join (select invoice_id, sum(amount) as paid from payment where invoice_id is not null group by invoice_id) p on p.invoice_id = i.id where i.due_on < date '2026-06-30' and i.amount > coalesce(p.paid, 0) order by i.due_on, i.invoice_no"
+  },
+  {
+   "ask": "I have the Lantern Hotel in Galway on the phone. Who looks after them?",
+   "sql": "select e.full_name from customer c join employee e on e.id = c.account_manager_id where c.name = 'Lantern Hotel' and c.city = 'Galway'"
+  },
+  {
+   "ask": "How did the first half of this year go compared with the first half of last year? I need the invoiced amount then and now and the change in percent, one line each for restaurants, hotels and shops.",
+   "sql": "with half as ( select c.customer_type, sum(i.amount) filter (where i.issued_on between date '2025-01-01' and date '2025-06-30') as last_year, sum(i.amount) filter (where i.issued_on between date '2026-01-01' and date '2026-06-30') as this_year from invoice i join sales_order o on o.id = i.sales_order_id join customer c on c.id = o.customer_id group by c.customer_type) select customer_type, last_year, this_year, round(100 * (this_year - last_year) / last_year, 2) as change_pct from half order by customer_type"
+  },
+  {
+   "ask": "Which Italian suppliers do we still buy from, and how many days do they give us to pay?",
+   "sql": "select name, payment_days from supplier where country = 'IT' and active order by name"
+  },
+  {
+   "ask": "Which dairy products in Dublin reach their best-before date in the next two weeks?",
+   "refuse": "Best-before dates are not recorded. The database only knows how many packs lie in each warehouse, not when they expire."
+  },
+  {
+   "ask": "What were the five most ordered products in the first quarter, counted in packs, and how many packs was it for each? Every pack size counts on its own, so please show it, and leave out cancelled orders.",
+   "sql": "select p.name, p.pack_size, sum(l.qty) as packs from sales_order_line l join sales_order o on o.id = l.sales_order_id join product p on p.id = l.product_id where o.status <> 'X' and o.ordered_on between date '2026-01-01' and date '2026-03-31' group by p.id, p.name, p.pack_size order by packs desc limit 5"
+  },
+  {
+   "ask": "Which orders to suppliers are we still waiting for although they were promised for a day before today? Order number, supplier and the promised day, please.",
+   "sql": "select o.po_no, s.name, o.expected_on from purchase_order o join supplier s on s.id = o.supplier_id where o.status = 'O' and o.expected_on < date '2026-06-30' order by o.expected_on"
+  },
+  {
+   "ask": "Pizzeria Vesuvio is asking about SO-10345. On what day did we deliver it?",
+   "sql": "select delivered_on from sales_order where order_no = 'SO-10345'"
+  },
+  {
+   "ask": "What is gathering dust in our warehouses? I mean products we have in stock that nobody has ordered this year, and how much money is tied up in each of them, going by what we pay for them today.",
+   "sql": "select p.name, sum(s.on_hand * p.purchase_price) as tied_up from product p join stock_level s on s.product_id = p.id where s.on_hand > 0 and not exists ( select 1 from sales_order_line l join sales_order o on o.id = l.sales_order_id where l.product_id = p.id and o.ordered_on between date '2026-01-01' and date '2026-06-30') group by p.id, p.name order by tied_up desc"
+  },
+  {
+   "ask": "How much money did customers pay us in May?",
+   "sql": "select sum(amount) as received from payment where received_on between date '2026-05-01' and date '2026-05-31'"
+  },
+  {
+   "ask": "Which customers have never ordered anything from us? Name and city, please.",
+   "sql": "select c.name, c.city from customer c where not exists (select 1 from sales_order o where o.customer_id = c.id) order by c.name, c.city"
+  },
+  {
+   "ask": "Who is over their credit limit with what is still unpaid on their invoices? Customer, city, the unpaid amount and the limit.",
+   "sql": "with unpaid as ( select o.customer_id, sum(i.amount - coalesce(p.paid, 0)) as amount from invoice i join sales_order o on o.id = i.sales_order_id left join (select invoice_id, sum(amount) as paid from payment where invoice_id is not null group by invoice_id) p on p.invoice_id = i.id group by o.customer_id) select c.name, c.city, u.amount as unpaid, c.credit_limit from unpaid u join customer c on c.id = u.customer_id where u.amount > c.credit_limit order by unpaid desc"
+  },
+  {
+   "ask": "How much VAT did we charge our customers in the second quarter?",
+   "refuse": "VAT is not recorded. All amounts are kept without it, and there is no tax rate or tax amount anywhere."
+  },
+  {
+   "ask": "Who are our drivers in Cork at the moment?",
+   "sql": "select e.full_name from employee e join warehouse w on w.id = e.warehouse_id where e.job = 'driver' and w.name = 'Cork' and e.left_on is null order by e.full_name"
+  },
+  {
+   "ask": "For the half-year accounts: what is the stock in each warehouse worth, going by what we pay for the goods today?",
+   "sql": "select w.name, sum(s.on_hand * p.purchase_price) as stock_value from stock_level s join warehouse w on w.id = s.warehouse_id join product p on p.id = s.product_id group by w.id, w.name order by w.name"
+  },
+  {
+   "ask": "We want to put together an offer with the buffalo mozzarella. Which other product is most often in the same order, and how many orders had both?",
+   "sql": "select p.name, count(distinct other.sales_order_id) as orders from sales_order_line cheese join product m on m.id = cheese.product_id and m.name = 'Buffalo Mozzarella' join sales_order_line other on other.sales_order_id = cheese.sales_order_id and other.product_id <> cheese.product_id join product p on p.id = other.product_id group by p.id, p.name order by orders desc limit 1"
+  },
+  {
+   "ask": "What did we invoice in each month of this year?",
+   "sql": "select date_trunc('month', issued_on)::date as month, sum(amount) as invoiced from invoice where issued_on between date '2026-01-01' and date '2026-06-30' group by 1 order by 1"
+  },
+  {
+   "ask": "Which products in the Galway warehouse have never been counted?",
+   "sql": "select p.name from stock_level s join product p on p.id = s.product_id join warehouse w on w.id = s.warehouse_id where w.name = 'Galway' and s.last_counted_on is null order by p.name"
+  },
+  {
+   "ask": "What are the main reasons customers give when they cancel an order?",
+   "refuse": "The database shows that an order was cancelled, but the reason is not recorded."
+  },
+  {
+   "ask": "How punctual are we? For each warehouse I'd like the percentage of this year's deliveries that reached the customer on the day they had asked for or earlier.",
+   "sql": "select w.name, round(100.0 * count(*) filter (where o.delivered_on <= o.wanted_on) / count(*), 2) as on_time_pct from sales_order o join warehouse w on w.id = o.warehouse_id where o.delivered_on between date '2026-01-01' and date '2026-06-30' group by w.id, w.name order by w.name"
+  },
+  {
+   "ask": "What do we charge for the penne in the 5 kilo bag, before any discount?",
+   "sql": "select name, list_price from product where name = 'Penne Rigate' and pack_size = '5 kg bag'"
+  },
+  {
+   "ask": "Pizzeria Vesuvio wants the same again as last time. What was in their latest order? Product, pack size and number of packs.",
+   "sql": "select p.name, p.pack_size, l.qty from sales_order_line l join product p on p.id = l.product_id where l.sales_order_id = ( select o.id from sales_order o join customer c on c.id = o.customer_id where c.name = 'Pizzeria Vesuvio' order by o.ordered_on desc limit 1) order by l.line_no"
+  },
+  {
+   "ask": "Where have purchase prices gone up? I'm looking for products that cost us more per pack on the latest order to a supplier than on the order before that. Product, pack size, old price and new price, please, and ignore cancelled orders.",
+   "sql": "with price as ( select l.product_id, l.unit_cost as new_price, lag(l.unit_cost) over (partition by l.product_id order by o.ordered_on) as old_price, row_number() over (partition by l.product_id order by o.ordered_on desc) as place from purchase_order_line l join purchase_order o on o.id = l.purchase_order_id where o.status <> 'X') select p.name, p.pack_size, price.old_price, price.new_price from price join product p on p.id = price.product_id where price.place = 1 and price.new_price > price.old_price order by p.name, p.pack_size"
+  },
+  {
+   "ask": "How many customers does each of our sales reps look after? Include the ones who have no customers yet, but nobody who has left.",
+   "sql": "select e.full_name, count(c.id) as customers from employee e left join customer c on c.account_manager_id = e.id and c.closed_on is null where e.job = 'sales rep' and e.left_on is null group by e.id, e.full_name order by customers desc, e.full_name"
+  },
+  {
+   "ask": "Which payments can we not match to an invoice yet? I need the customer, the day the money came in and the amount.",
+   "sql": "select c.name, p.received_on, p.amount from payment p join customer c on c.id = p.customer_id where p.invoice_id is null order by p.received_on"
+  },
+  {
+   "ask": "How much do we depend on a few big customers? If you start with the biggest one, how many customers does it take to reach half of everything we invoiced this year?",
+   "sql": "with per_customer as ( select o.customer_id, sum(i.amount) as amount from invoice i join sales_order o on o.id = i.sales_order_id where i.issued_on between date '2026-01-01' and date '2026-06-30' group by o.customer_id), running as ( select row_number() over (order by amount desc) as place, sum(amount) over (order by amount desc rows unbounded preceding) as so_far, sum(amount) over () as total from per_customer) select min(place) as customers from running where so_far >= total / 2"
+  },
+  {
+   "ask": "Who do we talk to at Bistro Rua when we call them, and what is the phone number?",
+   "refuse": "Contact persons are only recorded for suppliers, not for customers, and there are no phone numbers at all."
+  },
+  {
+   "ask": "I'm planning the vans. How many kilos did we deliver out of the Cork warehouse in June?",
+   "sql": "select sum(l.qty * p.weight_kg) as kilos from sales_order o join warehouse w on w.id = o.warehouse_id join sales_order_line l on l.sales_order_id = o.id join product p on p.id = l.product_id where w.name = 'Cork' and o.delivered_on between date '2026-06-01' and date '2026-06-30'"
+  },
+  {
+   "ask": "How long do we wait for our money? On average, how many days go by from the invoice date until an invoice is fully paid, separately for restaurants, hotels and shops? Leave out invoices that are not fully paid yet.",
+   "sql": "with paid as ( select invoice_id, sum(amount) as amount, max(received_on) as last_payment_on from payment where invoice_id is not null group by invoice_id) select c.customer_type, round(avg(p.last_payment_on - i.issued_on), 2) as days from invoice i join paid p on p.invoice_id = i.id and p.amount >= i.amount join sales_order o on o.id = i.sales_order_id join customer c on c.id = o.customer_id group by c.customer_type order by c.customer_type"
+  },
+  {
+   "ask": "How many orders came in through the web shop this month?",
+   "sql": "select count(*) as orders from sales_order where channel = 'web' and ordered_on between date '2026-06-01' and date '2026-06-30'"
+  },
+  {
+   "ask": "What do we have to restock? I mean products we still sell where fewer packs are left in a warehouse than the level at which we reorder. Product, pack size and warehouse.",
+   "sql": "select p.name, p.pack_size, w.name as warehouse from stock_level s join product p on p.id = s.product_id join warehouse w on w.id = s.warehouse_id where s.on_hand < s.reorder_point and p.introduced_on is not null and p.discontinued_on is null order by w.name, p.name, p.pack_size"
+  },
+  {
+   "ask": "Which product category do restaurants spend the most on, which one hotels and which one shops, and how much is it each time? Take the orders placed this year, without the cancelled ones.",
+   "sql": "with spent as ( select c.customer_type, p.category, sum(l.qty * l.unit_price * (1 - coalesce(l.discount_pct, 0) / 100)) as amount from sales_order o join customer c on c.id = o.customer_id join sales_order_line l on l.sales_order_id = o.id join product p on p.id = l.product_id where o.status <> 'X' and o.ordered_on between date '2026-01-01' and date '2026-06-30' group by c.customer_type, p.category), ranked as ( select customer_type, category, amount, rank() over (partition by customer_type order by amount desc) as place from spent) select customer_type, category, round(amount, 2) as amount from ranked where place = 1 order by customer_type"
+  },
+  {
+   "ask": "How many of last month's deliveries got to the customer before 10 in the morning?",
+   "refuse": "Only the day of a delivery is recorded, not the time of day."
+  },
+  {
+   "ask": "How much money did we give away in discounts on the orders placed in the second quarter? Cancelled orders don't count.",
+   "sql": "select round(sum(l.qty * l.unit_price * l.discount_pct / 100), 2) as discounts from sales_order_line l join sales_order o on o.id = l.sales_order_id where o.status <> 'X' and o.ordered_on between date '2026-04-01' and date '2026-06-30'"
+  },
+  {
+   "ask": "What is the most expensive product we sell at the moment, and what do we charge for a pack of it before any discount?",
+   "sql": "select name, list_price from product where introduced_on is not null and discontinued_on is null and list_price is not null order by list_price desc limit 1"
+  },
+  {
+   "ask": "If customers keep ordering beer at the monthly average of April to June, how many months will our stock of each beer last? Every pack size on its own, only beers we still sell, and without cancelled orders.",
+   "sql": "with stock as ( select product_id, sum(on_hand) as packs from stock_level group by product_id), ordered as ( select l.product_id, sum(l.qty) as packs from sales_order_line l join sales_order o on o.id = l.sales_order_id where o.status <> 'X' and o.ordered_on between date '2026-04-01' and date '2026-06-30' group by l.product_id) select p.name, p.pack_size, round(stock.packs / (ordered.packs / 3.0), 2) as months from product p join stock on stock.product_id = p.id join ordered on ordered.product_id = p.id where p.category = 'beer' and p.discontinued_on is null order by p.name, p.pack_size"
+  },
+  {
+   "ask": "Which customers got their most recent delivery late, so after the day they had asked for? I want to call and apologise. Name and city, please.",
+   "sql": "select name, city from ( select distinct on (o.customer_id) c.name, c.city, o.wanted_on, o.delivered_on from sales_order o join customer c on c.id = o.customer_id where o.delivered_on is not null order by o.customer_id, o.delivered_on desc) last_delivery where delivered_on > wanted_on order by name, city"
+  },
+  {
+   "ask": "How far are we from this year's sales target?",
+   "refuse": "Sales targets or budgets are not recorded, so there is nothing to compare the sales with."
+  },
+  {
+   "ask": "What margin do we make on each product category, in percent of sales? Take the orders placed this year without the cancelled ones, and what we pay for the goods today.",
+   "sql": "with line as ( select p.category, l.qty * l.unit_price * (1 - coalesce(l.discount_pct, 0) / 100) as sales, l.qty * p.purchase_price as cost from sales_order o join sales_order_line l on l.sales_order_id = o.id join product p on p.id = l.product_id where o.status <> 'X' and o.ordered_on between date '2026-01-01' and date '2026-06-30') select category, round(100 * (sum(sales) - sum(cost)) / sum(sales), 2) as margin_pct from line group by category order by category"
+  }
+ ]
+}

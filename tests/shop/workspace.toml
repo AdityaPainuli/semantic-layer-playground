@@ -1,0 +1,14 @@
+# A made-up shop, for what the library has none of: times of day, currencies, names that end in a plus. Only the tests use it.
+workspace = "shop"
+domain = "shop"
+publisher = "org:shop"
+today = "2026-01-05"
+members = []
+
+[locale]
+currency = "EUR"
+date_order = "DMY"
+
+[[source]]
+id = "shop-db"
+connector = "database"

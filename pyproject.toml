@@ -37,9 +37,14 @@ ignore = ["E501"]  # the formatter wraps code, long texts stay on one line
 testpaths = ["tests"]
 
 [dependency-groups]
+benchmark = ["mlflow>=3.19.0"]
 dev = [
     "fpdf2>=2.9.0",
     "httpx>=0.29.0",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
 ]
+
+# What MLflow only needs to train models. Without them it is 45 MB to download and not 122.
+[tool.uv]
+exclude-dependencies = ["pyarrow", "scipy", "scikit-learn", "skops", "matplotlib", "docker"]

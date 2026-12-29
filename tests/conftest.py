@@ -9,11 +9,15 @@ import pytest
 SERVER = "127.0.0.1:55440"
 OURS, CLIENT = f"test_system_{os.getpid()}", f"test_client_{os.getpid()}"  # so two test runs never meet
 os.environ |= {
+    "WORKSPACE_FOLDER": "",
     "SYSTEM_DB_URL": f"postgresql://postgres:postgres@{SERVER}/{OURS}",
     "CLIENT_DB_URL": f"postgresql://client_reader:reader@{SERVER}/{CLIENT}",
     "CLIENT_DB_OWNER_URL": f"postgresql://postgres:postgres@{SERVER}/{CLIENT}",
     "LLM_REPLAY": "on",
+    "TABLES": "off",  # the recorded replies are of simple requests, the tables have tests of their own
     "LLM_API_KEY": "",
+    "MLFLOW_TRACKING_URI": "",
+    "LLM_PRICES": "",
 }
 
 

@@ -3,11 +3,12 @@
 import pytest
 
 from semlayer import config
+from semlayer.benchmark import STEPS
 from semlayer.connectors import connect
 from semlayer.context.answer import ADMIN, answer, in_words, person, work
 from semlayer.context.facts import World
 from semlayer.context.sources import open_sources
-from semlayer.evaluate import run, without, wordings, wrong_answers
+from semlayer.evaluate import ANSWERED, run, without, wordings, wrong_answers
 from semlayer.knowledge.store import system
 
 ASK = "How many Skylark Mobile bills do we have?"
@@ -36,6 +37,11 @@ def test_question(results, q):
     if "still_wrong" in q and not r["right"]:
         pytest.xfail(q["still_wrong"])
     assert r["right"], r["answer"]["text"]
+
+
+def test_every_refusal_names_the_step_that_refused(results):
+    for r in results.values():
+        assert (r["answer"]["stopped_at"] in STEPS) == (r["answer"]["status"] not in ANSWERED), r["ask"]
 
 
 # Nothing in the other source shows that something is missing here. The answer says which dates it covers.

@@ -127,6 +127,59 @@ The 3 bills that are in both places count once. All 304 questions and answers ar
 
 A question takes 8 to 10 seconds with a Qwen4 35B, nearly all of it the model. It was 6 before the second look.
 
+## Looking inside a question
+
+A score says how many answers were missed. It does not say why. For that I use [MLflow](https://mlflow.org). It runs on this machine, with its usage reporting switched off, and keeps every run, every question and every step behind an answer.
+
+![Two runs next to each other in MLflow](results/benchmark.jpg)
+
+This is all 304 questions with both sources, next to the same questions without the PDFs. Right answers and right refusals go from 97% to 65%. The lines per step say where: the check that there is enough data goes from 100% to 53%, and the model's two steps stay the same.
+
+- Open a question and its steps are there: what the model was asked and what it said, every query with its row count, and the step that stopped it.
+- The 9 missed ones: 2 stop where the model picks words, 4 at the second look, 2 while looking up a name, 1 at the check.
+- The questions, the known answers and what counts as right stay in this repo. MLflow only keeps, counts and shows. Its counts are the same as those of `semlayer eval`.
+- Every model call says which model replied, the tokens in and out, and the time. Replies recorded before 29 December only have the tokens out and the time. The cost is there once `LLM_PRICES` in `.env` says what a million tokens cost.
+- Connecting a source is kept too: reading it, the suggestions, the checks with what the person changed, and the signature. Each is a trace of its own, and one session holds them together.
+- Every question has one id. It is on its trace, and on every row that our own Postgres keeps for it.
+- An answer never waits for MLflow. I stopped it for 17 seconds while questions came in. They were all answered, and all their steps arrived later.
+
+It adds about 3 ms to a question. Four at a time, 76 replayed questions took 6.2 seconds and not 4.2, because the steps have to be sent too. The model takes far longer than that, so nobody will notice. MLflow itself is not small: around 450 MB of memory, and 15 MB on disk for each run of 304 questions.
+
+It gets the full text here, with the sample rows and pages the model sees while a source is connected, because the bills are made up. With real ones I would only send ids, codes and counts. Its page also has buttons that hand traces to an AI assistant. They do nothing until someone clicks them, and on real data they should be blocked.
+
+## A second topic: insurance
+
+I made the bills up myself, so they may be too easy. `insurance/` holds a set that other people made, the [Chat with your Data benchmark](https://github.com/datadotworld/cwd-benchmark-data) from data.world. 13 tables and 44 questions, each with its own SQL. An ontology and a mapping come with it.
+
+So there are two new things to measure. How much of their ontology does the model find by itself? And do my answers hold the same rows as their SQL?
+
+Most of the questions need something this playground cannot do yet. Those it has to refuse:
+
+| What the question needs | Questions | Right answers if I build that too |
+|---|---|---|
+| Nothing new | 14 | 14 |
+| Several things in one row, such as agent, policy and claim | 11 | 25 |
+| A number for each policy, agent, holder or claim | 13 | 38 |
+| An average, a ratio or a number of days | 6 | 44 |
+
+The set has only 2 policies and 2 claims, so a wrong answer can look right. Both claims were closed in 2019. Forget the year in "which claims were closed in 2019" and the answer is still right. So every question is asked again with 40 policies and 71 claims.
+
+This is what came out the first time, with a Qwen4 35B. It had never seen the tables or the questions:
+
+| | Right | Refused | Wrong |
+|---|---|---|---|
+| The 44 questions | 12 | 28 | 4 |
+| The same with 40 policies | 12 | 28 | 4 |
+| The best I can get today | 14 | 30 | 0 |
+
+- **The ontology.** The model suggested 21 of their 28 words and links right by itself, in about 8 minutes. After the review 27 are there. The last one is a calculation, no column holds it.
+- **What it got wrong there.** Of the seven it missed, four come from one column. It took the id of an agent or a policy holder for a link to a table that is not in the set.
+- **The 4 wrong answers.** Each one drops something that the question names. "How many claims have been placed by policy number" got one number for all of them together. That is worse than no answer.
+- **The refusals.** It is right to refuse, but the reason is not always true. "Nothing here is about agents" should say that it cannot put agents and payments in one row.
+- **My SQL broke once.** The model gave a link the same name as its table. That is fixed.
+
+The tests use two stand-ins for the model. One fills in every form right and gets 14 of 14, on both sizes. The other one suggests nothing, so the reviewer has to do all the work, and still gets to 27 of 28. That one found two holes in the review. When the model called a column a row number, no person could make it a key. And when a person made a column a link, nobody asked where it points.
+
 ## What I learned
 
 - **Let code count.** I asked the model how many days lie between a payment and a due date. It said 0. Now it only names the two dates and code measures the gap.
@@ -138,16 +191,17 @@ A question takes 8 to 10 seconds with a Qwen4 35B, nearly all of it the model. I
 - **One line in a prompt moves answers it has nothing to do with.** I reworded one sentence to fix one question, and five others broke. So that prompt is frozen now, and the odd case gets a small question of its own.
 - **New questions, not new wordings.** 54 of 54 looked finished. 14 questions I had never tried found a hole right away.
 - **One miss is rarely alone.** "Whose is the Skylark number ending 2277?" got no answer. 1 of 40, it looked like bad luck. 32 more questions about account numbers found 6 more without an answer, and one that was wrong: "who paid the internet bill" showed the name on the bill, and someone else had paid it.
+- **What code ignores, it has to say.** A count has no use for words to show. The model put the policy number there, the code dropped it, and the second look saw it in the form and was happy. So "claims by policy number" came back as one number.
 - **The second look is a model too.** It said that no word fits "ending 2277", with the right account in front of it. Only the last four digits are kept, so that is all there is. Code knows that. Where code can know better, code decides now.
 
 ## What is not here
 
 - The reviewer in the recorded run is simulated. It reads the answer key, so it never gets tired and never gets it wrong.
-- I only tried bills. A test checks that the code mentions none of them. That is not the same as trying another topic.
+- A test checks that the code mentions none of the bills. The insurance set runs on the same code.
 - The database goes in first, then the PDFs.
 - PDFs need a text layer. Scans are held, not read.
 - If a source was never connected and nothing in the others points to it, nobody can tell. Then it says which dates the answer covers.
-- It lists, counts, adds up and finds the largest or the latest. No averages, no "per company" or "per month" yet. It says so.
+- It lists, counts, adds up and finds the largest or the latest. No averages, no "per company" or "per month" yet. It says so, but not every time: two of the 4 wrong insurance answers are exactly that.
 - It can go from a bill to its payments, not from a payment to its bill.
 - It only knows the words in the ontology. There are no other names for them yet, like "meter" or "SIM" for an account.
 
@@ -170,7 +224,25 @@ uv run semlayer ask "How much is still due to Skylark Mobile?"
 uv run semlayer ask "How much is still due on my bills?" --as "Leela Rao"
 ```
 
-Tests: `uv run pytest`. They replay too, on databases of their own.
+The insurance set is a workspace of its own, with two databases of its own. Put its folder in front of any command. It is recorded too:
+
+```bash
+WORKSPACE_FOLDER=insurance uv run semlayer run
+WORKSPACE_FOLDER=insurance uv run semlayer web
+```
+
+To look inside a question or compare runs, start MLflow in one window and ask the 304 questions in another. It is an extra 45 MB to download, and a run takes 1 to 2 minutes:
+
+```bash
+uv run --group benchmark semlayer mlflow
+uv run --group benchmark semlayer benchmark
+uv run --group benchmark semlayer benchmark --without paper-bills
+WORKSPACE_FOLDER=insurance uv run --group benchmark semlayer benchmark --more-rows
+```
+
+It opens on http://127.0.0.1:5050. Set `MLFLOW_TRACKING_URI` in `.env` and the questions you ask on the page are kept there too, and so are the steps of connecting a source.
+
+Tests: `uv run pytest`. They replay too, on databases of their own. With `--group benchmark` the ones for MLflow run as well.
 
 ## Where things are
 
@@ -184,3 +256,6 @@ Tests: `uv run pytest`. They replay too, on databases of their own.
 | `semlayer/governance` | who may read what |
 | `data/make_data.py` | makes the bills, the client's database and the answer key |
 | `data/questions.json` | the questions about not having enough data |
+| `insurance` | the second workspace: its data, questions and answer key. `data/NOTICE.md` says where they come from |
+| `semlayer/audit` | what is kept about every question: receipts, and its steps for MLflow |
+| `semlayer/benchmark.py` | sends the test questions through MLflow |

@@ -1,0 +1,14 @@
+# A made-up bike rental. I built and tuned on these questions, so a good score here proves nothing.
+workspace = "rental"
+domain = "rental"
+publisher = "org:rental"
+today = "2026-09-14"
+members = []
+
+[locale]
+currency = "EUR"
+date_order = "DMY"
+
+[[source]]
+id = "rental-db"
+connector = "database"

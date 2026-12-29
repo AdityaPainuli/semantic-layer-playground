@@ -9,4 +9,4 @@ def connect(name):
     about = config.source(name)
     if about["connector"] == "database":
         return Database(name, config.CLIENT_DB)
-    return Documents(name, config.ROOT / about["folder"])
+    return Documents(name, config.HOME / about["folder"])

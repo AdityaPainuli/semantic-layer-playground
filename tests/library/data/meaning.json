@@ -1,0 +1,343 @@
+{
+ "company": "Lends books to its members at a few branches.",
+ "tables": {
+  "branch": {
+   "one_row_is": "one place where members pick up books and bring them back",
+   "runs": {
+    "from": "opened_on",
+    "until": "closed_on",
+    "last_day_counts": true
+   },
+   "told_apart_by": [
+    "name"
+   ],
+   "columns": {
+    "id": {
+     "kind": "row id"
+    },
+    "name": {
+     "kind": "text",
+     "meaning": "What the branch is called."
+    },
+    "opened_on": {
+     "kind": "date",
+     "meaning": "The day it opened."
+    },
+    "closed_on": {
+     "kind": "date",
+     "meaning": "The last day it is open.",
+     "empty_means": "nobody plans to close it"
+    }
+   }
+  },
+  "member": {
+   "one_row_is": "one person who may borrow books",
+   "runs": {
+    "from": "joined_on",
+    "until": "left_on",
+    "last_day_counts": true
+   },
+   "told_apart_by": [
+    "member_no"
+   ],
+   "columns": {
+    "id": {
+     "kind": "row id"
+    },
+    "member_no": {
+     "kind": "text",
+     "meaning": "The number on the card."
+    },
+    "full_name": {
+     "kind": "person name",
+     "meaning": "First and last name."
+    },
+    "phone": {
+     "kind": "text",
+     "meaning": "The number to call.",
+     "empty_means": "we do not have one"
+    },
+    "level": {
+     "kind": "fixed values",
+     "meaning": "What kind of member it is.",
+     "values": {
+      "A": "adult",
+      "C": "child",
+      "S": "student"
+     }
+    },
+    "joined_on": {
+     "kind": "date",
+     "meaning": "The first day as a member."
+    },
+    "left_on": {
+     "kind": "date",
+     "meaning": "The last day as a member.",
+     "empty_means": "still a member"
+    },
+    "invited_by": {
+     "kind": "link",
+     "meaning": "The member who brought them in.",
+     "empty_means": "nobody did"
+    }
+   }
+  },
+  "author": {
+   "one_row_is": "one person who writes books",
+   "told_apart_by": [
+    "name"
+   ],
+   "columns": {
+    "id": {
+     "kind": "row id"
+    },
+    "name": {
+     "kind": "person name",
+     "meaning": "First and last name."
+    }
+   }
+  },
+  "book": {
+   "one_row_is": "one book that can be borrowed",
+   "told_apart_by": [
+    "title"
+   ],
+   "columns": {
+    "id": {
+     "kind": "row id"
+    },
+    "title": {
+     "kind": "text",
+     "meaning": "What the book is called."
+    },
+    "author_id": {
+     "kind": "link",
+     "meaning": "Who wrote it."
+    },
+    "genre": {
+     "kind": "fixed values",
+     "meaning": "What sort of book it is.",
+     "values": {
+      "novel": "novel",
+      "cooking": "cooking",
+      "nature": "nature"
+     }
+    },
+    "price": {
+     "kind": "money",
+     "meaning": "What the library paid for it."
+    },
+    "pages": {
+     "kind": "whole number",
+     "meaning": "How many pages it has."
+    }
+   }
+  },
+  "loan": {
+   "one_row_is": "one book lent to one member",
+   "told_apart_by": [
+    "loan_no"
+   ],
+   "columns": {
+    "id": {
+     "kind": "row id"
+    },
+    "loan_no": {
+     "kind": "text",
+     "meaning": "The number on the slip."
+    },
+    "member_id": {
+     "kind": "link",
+     "meaning": "The member who borrowed the book."
+    },
+    "book_id": {
+     "kind": "link",
+     "meaning": "The book that was borrowed."
+    },
+    "lent_at": {
+     "kind": "link",
+     "meaning": "The branch where the book was picked up."
+    },
+    "returned_at": {
+     "kind": "link",
+     "meaning": "The branch where the book was brought back.",
+     "empty_means": "it has not come back"
+    },
+    "lent_on": {
+     "kind": "date",
+     "meaning": "The day it was borrowed, or was going to be."
+    },
+    "due_on": {
+     "kind": "date",
+     "meaning": "The day it has to be back."
+    },
+    "returned_on": {
+     "kind": "date",
+     "meaning": "The day it came back.",
+     "empty_means": "it has not come back"
+    },
+    "state": {
+     "kind": "fixed values",
+     "meaning": "Where the loan stands.",
+     "values": {
+      "O": "open",
+      "R": "returned",
+      "X": "cancelled"
+     },
+     "did_not_happen": {
+      "X": "called off"
+     }
+    },
+    "fee": {
+     "kind": "money",
+     "meaning": "What the member paid for this loan."
+    }
+   }
+  },
+  "charge": {
+   "one_row_is": "one line on the slip of a loan, with a part of its fee",
+   "told_apart_by": [
+    "loan_id",
+    "line_no"
+   ],
+   "columns": {
+    "id": {
+     "kind": "row id"
+    },
+    "loan_id": {
+     "kind": "link",
+     "meaning": "The loan it belongs to."
+    },
+    "line_no": {
+     "kind": "whole number",
+     "meaning": "Which line of the slip it is."
+    },
+    "what": {
+     "kind": "fixed values",
+     "meaning": "What it is for.",
+     "values": {
+      "lending": "lending",
+      "delay": "delay"
+     }
+    },
+    "amount": {
+     "kind": "money",
+     "meaning": "How much this line is."
+    }
+   }
+  },
+  "instalment": {
+   "one_row_is": "one part of the fee of a loan, as it was paid",
+   "told_apart_by": [
+    "receipt_no"
+   ],
+   "columns": {
+    "id": {
+     "kind": "row id"
+    },
+    "receipt_no": {
+     "kind": "text",
+     "meaning": "The number on the receipt."
+    },
+    "loan_id": {
+     "kind": "link",
+     "meaning": "The loan it was paid for."
+    },
+    "paid_on": {
+     "kind": "date",
+     "meaning": "The day of the payment."
+    },
+    "state": {
+     "kind": "fixed values",
+     "meaning": "What became of it.",
+     "values": {
+      "P": "paid",
+      "B": "bounced, the bank took it back",
+      "D": "due, not paid yet"
+     },
+     "did_not_happen": {
+      "B": "called off",
+      "D": "not yet"
+     }
+    },
+    "amount": {
+     "kind": "money",
+     "meaning": "What was paid.",
+     "pays_off": {
+      "link": "loan_id",
+      "what": "loan.fee"
+     }
+    }
+   }
+  },
+  "complaint": {
+   "one_row_is": "one complaint of one member",
+   "told_apart_by": [
+    "complaint_no"
+   ],
+   "columns": {
+    "id": {
+     "kind": "row id"
+    },
+    "complaint_no": {
+     "kind": "text",
+     "meaning": "The number it was filed under."
+    },
+    "member_id": {
+     "kind": "link",
+     "meaning": "The member who complained."
+    },
+    "made_on": {
+     "kind": "date",
+     "meaning": "The day of the complaint."
+    },
+    "about": {
+     "kind": "fixed values",
+     "meaning": "What it is about.",
+     "values": {
+      "noise": "noise",
+      "damaged book": "damaged book"
+     }
+    }
+   }
+  },
+  "till": {
+   "one_row_is": "one amount in the till, paid by a member or paid back to one",
+   "told_apart_by": [
+    "entry_no"
+   ],
+   "columns": {
+    "id": {
+     "kind": "row id"
+    },
+    "entry_no": {
+     "kind": "text",
+     "meaning": "The number on the receipt."
+    },
+    "member_id": {
+     "kind": "link",
+     "meaning": "The member who paid or got it."
+    },
+    "booked_on": {
+     "kind": "date",
+     "meaning": "The day of it."
+    },
+    "way": {
+     "kind": "fixed values",
+     "meaning": "Which way the money went.",
+     "values": {
+      "I": "paid in",
+      "O": "paid back"
+     },
+     "taken_off": [
+      "O"
+     ]
+    },
+    "amount": {
+     "kind": "money",
+     "meaning": "How much it was. Never below zero."
+    }
+   }
+  }
+ }
+}

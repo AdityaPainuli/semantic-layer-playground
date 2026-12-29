@@ -1,0 +1,14 @@
+# A made-up food wholesaler. Another model wrote the tables, the data dictionary and the questions.
+workspace = "wholesale"
+domain = "wholesale"
+publisher = "org:wholesale"
+today = "2026-06-30"
+members = []
+
+[locale]
+currency = "EUR"
+date_order = "DMY"
+
+[[source]]
+id = "wholesale-db"
+connector = "database"

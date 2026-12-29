@@ -1,0 +1,239 @@
+{
+ "company": "Sells lamps and kitchen appliances in a few shops.",
+ "tables": {
+  "country": {
+   "one_row_is": "one country",
+   "told_apart_by": ["name"],
+   "columns": {"id": {"kind": "row id"}, "name": {"kind": "text", "meaning": "What the country is called."}}
+  },
+  "city": {
+   "one_row_is": "one city with a shop",
+   "told_apart_by": ["name"],
+   "columns": {
+    "id": {"kind": "row id"},
+    "name": {"kind": "text", "meaning": "What the city is called."},
+    "country_id": {"kind": "link", "meaning": "The country the city is in."}
+   }
+  },
+  "shop": {
+   "one_row_is": "one shop where people buy",
+   "told_apart_by": ["name"],
+   "columns": {
+    "id": {"kind": "row id"},
+    "name": {"kind": "text", "meaning": "What the shop is called."},
+    "city_id": {"kind": "link", "meaning": "The city the shop is in."}
+   }
+  },
+  "customer": {
+   "one_row_is": "one person who buys",
+   "told_apart_by": ["customer_no"],
+   "columns": {
+    "id": {"kind": "row id"},
+    "customer_no": {"kind": "text", "meaning": "The number of the customer."},
+    "full_name": {"kind": "person name", "meaning": "First and last name."},
+    "country_id": {"kind": "link", "meaning": "The country the customer lives in."}
+   }
+  },
+  "employee": {
+   "one_row_is": "one person who works here",
+   "told_apart_by": ["employee_no"],
+   "columns": {
+    "id": {"kind": "row id"},
+    "employee_no": {"kind": "text", "meaning": "The number of the employee."},
+    "full_name": {"kind": "person name", "meaning": "First and last name."},
+    "manager_id": {"kind": "link", "meaning": "The employee they report to.", "empty_means": "they report to nobody"},
+    "salary": {"kind": "money", "meaning": "What they earn in a month."},
+    "hired_on": {"kind": "date", "meaning": "The first day at work."}
+   }
+  },
+  "product": {
+   "one_row_is": "one product that is sold",
+   "told_apart_by": ["sku"],
+   "columns": {
+    "id": {"kind": "row id"},
+    "sku": {"kind": "text", "meaning": "The number of the product."},
+    "name": {"kind": "text", "meaning": "What the product is called."},
+    "label": {"kind": "fixed values", "meaning": "The energy label.", "values": {"APP": "A++", "AP": "A+", "A": "A", "B": "B"}},
+    "list_price": {"kind": "money", "meaning": "The price in the catalogue, in the currency of its maker."},
+    "weight": {"kind": "number", "meaning": "How heavy it is."}
+   }
+  },
+  "purchase": {
+   "one_row_is": "one order of a customer in a shop",
+   "told_apart_by": ["purchase_no"],
+   "columns": {
+    "id": {"kind": "row id"},
+    "purchase_no": {"kind": "text", "meaning": "The number of the order."},
+    "customer_id": {"kind": "link", "meaning": "Who placed the order."},
+    "shop_id": {"kind": "link", "meaning": "The shop where it was placed."},
+    "placed_at": {"kind": "date", "meaning": "When it was placed."},
+    "status": {
+     "kind": "fixed values",
+     "meaning": "Where the order stands.",
+     "values": {"D": "delivered", "X": "cancelled"},
+     "did_not_happen": {"X": "called off"}
+    },
+    "shipping": {"kind": "money", "meaning": "What the delivery cost."}
+   }
+  },
+  "purchase_line": {
+   "one_row_is": "one product on an order",
+   "told_apart_by": ["purchase_id", "product_id"],
+   "columns": {
+    "id": {"kind": "row id"},
+    "purchase_id": {"kind": "link", "meaning": "The order it is on."},
+    "product_id": {"kind": "link", "meaning": "The product."},
+    "quantity": {"kind": "whole number", "meaning": "How many pieces."},
+    "price": {"kind": "money", "meaning": "The price of one piece."}
+   }
+  },
+  "item": {
+   "one_row_is": "one line of an order",
+   "told_apart_by": ["id"],
+   "columns": {
+    "id": {"kind": "row id"},
+    "purchase_id": {"kind": "link", "meaning": "The order it is on."},
+    "product_id": {"kind": "link", "meaning": "The product."},
+    "quantity": {"kind": "whole number", "meaning": "How many pieces."},
+    "price": {"kind": "money", "meaning": "The price of one piece."},
+    "paid_cents": {"kind": "whole number", "meaning": "What was paid in advance, in cents."}
+   }
+  },
+  "ticket": {
+   "one_row_is": "one question of a customer to the help desk",
+   "told_apart_by": ["ticket_no"],
+   "columns": {
+    "id": {"kind": "row id"},
+    "ticket_no": {"kind": "text", "meaning": "The number of the ticket."},
+    "customer_id": {"kind": "link", "meaning": "Who asked."},
+    "opened_on": {"kind": "date", "meaning": "The day it came in."}
+   }
+  },
+  "payment": {
+   "one_row_is": "one amount paid by a customer or paid back to one",
+   "told_apart_by": ["payment_no"],
+   "columns": {
+    "id": {"kind": "row id"},
+    "payment_no": {"kind": "text", "meaning": "The number of the payment."},
+    "customer_id": {"kind": "link", "meaning": "Who paid or got it."},
+    "paid_on": {"kind": "date", "meaning": "The day of it."},
+    "way": {
+     "kind": "fixed values",
+     "meaning": "Which way the money went.",
+     "values": {"I": "paid in", "O": "paid back"},
+     "taken_off": ["O"]
+    },
+    "amount": {"kind": "money", "meaning": "How much it was. Never below zero."}
+   }
+  },
+  "visit": {
+   "one_row_is": "one visit of a customer to the show room",
+   "told_apart_by": ["customer_id", "came_at"],
+   "columns": {
+    "id": {"kind": "row id"},
+    "customer_id": {"kind": "link", "meaning": "Who came."},
+    "came_at": {"kind": "date", "meaning": "When they came."},
+    "reason": {"kind": "fixed values", "meaning": "Why they came.", "values": {"L": "to look around", "R": "to return something"}}
+   }
+  },
+  "tariff": {
+   "one_row_is": "one plan that a customer can have a contract for",
+   "told_apart_by": ["name"],
+   "columns": {
+    "id": {"kind": "row id"},
+    "name": {"kind": "text", "meaning": "What the plan is called."},
+    "fee": {"kind": "money", "meaning": "What it costs in a month."}
+   }
+  },
+  "contract": {
+   "one_row_is": "one contract of a customer for a plan",
+   "runs": {"from": "began_on", "until": "ended_on", "last_day_counts": true},
+   "told_apart_by": ["contract_no"],
+   "columns": {
+    "id": {"kind": "row id"},
+    "contract_no": {"kind": "text", "meaning": "The number of the contract."},
+    "customer_id": {"kind": "link", "meaning": "Who has it."},
+    "tariff_id": {"kind": "link", "meaning": "The plan it is for."},
+    "began_on": {"kind": "date", "meaning": "The first day of the contract."},
+    "ended_on": {"kind": "date", "meaning": "The last day of the contract.", "empty_means": "it still runs"}
+   }
+  },
+  "delivery": {
+   "one_row_is": "one van load for an order",
+   "told_apart_by": [],
+   "columns": {
+    "id": {"kind": "row id"},
+    "purchase_id": {"kind": "link", "meaning": "The order it was for."},
+    "left_on": {"kind": "date", "meaning": "The day it left."}
+   }
+  },
+  "parcel": {
+   "one_row_is": "one parcel in a delivery",
+   "told_apart_by": ["parcel_no"],
+   "columns": {
+    "id": {"kind": "row id"},
+    "parcel_no": {"kind": "text", "meaning": "The number of the parcel."},
+    "delivery_id": {"kind": "link", "meaning": "The delivery it was in."},
+    "kilos": {"kind": "number", "meaning": "How heavy it was."}
+   }
+  },
+  "material": {
+   "one_row_is": "one kind of material sold by the metre",
+   "told_apart_by": ["name"],
+   "columns": {
+    "id": {"kind": "row id"},
+    "name": {"kind": "text", "meaning": "What it is called."},
+    "price": {"kind": "money", "meaning": "The price of a metre."}
+   }
+  },
+  "cut": {
+   "one_row_is": "one piece cut off for somebody",
+   "told_apart_by": ["cut_no"],
+   "columns": {
+    "id": {"kind": "row id"},
+    "cut_no": {"kind": "text", "meaning": "The number of the cut."},
+    "material_id": {"kind": "link", "meaning": "The material it was cut from."},
+    "metres": {"kind": "whole number", "meaning": "How long it was."},
+    "made_on": {"kind": "date", "meaning": "The day it was cut."}
+   }
+  },
+  "call": {
+   "one_row_is": "one phone call of a customer",
+   "told_apart_by": ["call_no"],
+   "columns": {
+    "id": {"kind": "row id"},
+    "call_no": {"kind": "text", "meaning": "The number of the call."},
+    "customer_id": {"kind": "link", "meaning": "Who rang."},
+    "rang_at": {"kind": "date", "meaning": "When they rang."}
+   }
+  },
+  "fine": {
+   "one_row_is": "one fine for something broken",
+   "told_apart_by": ["fine_no"],
+   "columns": {
+    "id": {"kind": "row id"},
+    "fine_no": {"kind": "text", "meaning": "The number of the fine."},
+    "customer_id": {"kind": "link", "meaning": "Who has to pay it."},
+    "amount": {"kind": "money", "meaning": "How much the fine is."},
+    "given_on": {"kind": "date", "meaning": "The day it was given."}
+   }
+  },
+  "booking": {
+   "one_row_is": "one appointment of a customer in a shop",
+   "told_apart_by": ["booking_no"],
+   "columns": {
+    "id": {"kind": "row id"},
+    "booking_no": {"kind": "text", "meaning": "The number of the appointment."},
+    "customer_id": {"kind": "link", "meaning": "Who comes."},
+    "shop_id": {"kind": "link", "meaning": "Where it is."},
+    "set_for": {"kind": "date", "meaning": "The day it is set for."},
+    "state": {
+     "kind": "fixed values",
+     "meaning": "Where it stands.",
+     "values": {"D": "done", "P": "planned", "X": "called off"},
+     "did_not_happen": {"P": "not yet", "X": "called off"}
+    }
+   }
+  }
+ }
+}

@@ -13,7 +13,9 @@ import re
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 
+from semlayer.audit.steps import note, step
 from semlayer.context import rules
+from semlayer.context.twice import turned
 from semlayer.context.wording import names_of, spoken
 from semlayer.models.router import TEXT, ask, one_of, shape
 from semlayer.onboarding.suggest import class_text
@@ -114,20 +116,26 @@ def form(domain, cls):
     )
 
 
-def request(question, domain, today, actor):
-    """Asks the model and checks the reply. If something is wrong with it, the model gets one more try."""
+@step("pick words")
+def request(question, domain, today, actor, turn=0):
+    """Asks the model and checks the reply. If something is wrong with it, the model gets one more try. Every turn is a
+    reading of its own, with the classes in another order, see twice.py."""
     nothing = shape({"about": one_of(NOTHING), "missing": TEXT})
-    schema = shape({"why": TEXT, "request": {"anyOf": [*(form(domain, cls) for cls in domain.classes), nothing]}})
+    forms = [form(domain, cls) for cls in turned(domain.classes, turn)]
+    schema = shape({"why": TEXT, "request": {"anyOf": [*forms, nothing]}})
     member = f'{actor["name"]}. "I", "me" and "my" mean {actor["name"]}'
     who = "an admin, who asks for everyone" if actor["role"] == "admin" else member
     days = {"today": f"{today:%A} {today}", "yesterday": today - timedelta(days=1)}
-    prompt = PROMPT.format(classes=class_text(domain), who=who, question=question, **days)
+    classes = "\n\n".join(turned(class_text(domain).split("\n\n"), turn))
+    prompt = PROMPT.format(classes=classes, who=who, question=question, **days)
     written = f" {norm(question)} {norm(actor['name'])} "
     for last_chance in (False, True):
         reply = ask("question", prompt, schema, "personal", think=False)
         out, problem = understood(question, prompt, reply, domain, written)
         if not problem or last_chance:
+            note(request=plain(out))
             return out  # with a problem left it says so, and nobody guesses
+        note(tried_again_because=problem)
         hints = " ".join([elsewhere(domain), *ends(question, domain)])
         prompt += f"\n\nYou answered:\n{reply}\nThat does not work: {problem}. {hints} Give the full answer again."
 
@@ -210,6 +218,7 @@ def elsewhere(domain):
     return " ".join([*out, f'If no class has a word for it, pick "{NOTHING}".'])
 
 
+@step("second look")
 def second_look(question, prompt, reply, r, domain):
     """Does the request hold the whole question, and mean the same? {"left_out": [(part, reason)], "asked": words}."""
     more, will_get = "", gets(domain, r)
@@ -234,6 +243,7 @@ def second_look(question, prompt, reply, r, domain):
         if found["meant"][s] == MISREAD:
             left_out.append(("".join(spoken(domain, r | {"filters": [f]})).removeprefix(" for "), MISREAD))
     asked = [w for w, kind in found["shown"].items() if kind == WANTED] if "shown" in found else r["show"]
+    note(left_out=left_out)
     return {"left_out": left_out, "asked": asked}
 
 

@@ -26,8 +26,10 @@ def picks(record, prefix, final=True):
 # ---------- names: from what the model called a word to what the person settled on ----------
 
 
-def translate(record, path):
-    """ "Class.link.word" as the model saw it, in the final words. Goes by the table and column behind each word."""
+def translate(record, path, follow=True):
+    """ "Class.link.word" as the model saw it, in the final words. Goes by the table and column behind each word.
+
+    A key does not follow a link, it is made of the column itself. And it may use a word that only the person gave."""
     before, after = ({p: picks(record, p, final) for p in ("table", "column", "link")} for final in (False, True))
     cls, *words = path.split(".")
     table = next((t for t, v in before["table"].items() if v and v["class"] == cls), None)
@@ -37,10 +39,16 @@ def translate(record, path):
     while words:
         word = words.pop(0)
         columns = [c for c, v in before["column"].items() if c.startswith(table + ".") and v.get("word") == word]
+        if not columns and not follow:
+            columns = [c for c, v in after["column"].items() if c.startswith(table + ".") and v.get("word") == word]
         final = {after["column"][c].get("word") for c in columns if after["column"][c]["role"] in ("fact", "link")}
         if len(final) != 1:
             raise Problem(f"{path} uses {word}, which was left out or split")
         out.append(final.pop())
+        if not follow:
+            if after["column"][columns[0]]["role"] == "link" and not after["link"].get(columns[0]):
+                raise Problem(f"{path} uses {columns[0]}, which points nowhere")
+            return ".".join(out)
         if before["column"][columns[0]]["role"] != "link":
             return ".".join([*out, *words])
         to = before["link"].get(columns[0])
@@ -116,7 +124,7 @@ def domain_from_tables(record, about):
         "document_kinds": {},
     }
     for cls, key in picks(record, "key").items():
-        words = [translate(record, f"{cls}.{w}") for w in key or []]
+        words = [translate(record, f"{cls}.{w}", follow=False) for w in key or []]
         if words:
             set_identity(classes, words[0].split(".")[0], [w.split(".", 1)[1] for w in words])
     rule = picks(record, "rule").get("main")

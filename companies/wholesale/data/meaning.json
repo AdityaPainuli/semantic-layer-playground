@@ -1,0 +1,270 @@
+{
+  "company": "A wholesaler of food and drinks in Ireland. It buys from suppliers, keeps stock in four warehouses and delivers to restaurants, hotels and shops.",
+  "today": "2026-06-30",
+  "currency": "EUR",
+  "tables": {
+    "warehouse": {
+      "one_row_is": "one of our warehouses",
+      "told_apart_by": ["name"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "code": {"kind": "text", "meaning": "The three letters that stand for the warehouse on pallet labels."},
+        "name": {"kind": "text", "meaning": "What we call the warehouse. It is the town it stands in."},
+        "address": {"kind": "text", "meaning": "The street address."},
+        "opened_on": {"kind": "date", "meaning": "The day it started work."},
+        "pallet_places": {"kind": "whole number", "meaning": "How many pallets fit into the warehouse."},
+        "manager_id": {"kind": "link", "meaning": "The employee who runs the warehouse."}
+      }
+    },
+    "employee": {
+      "one_row_is": "one person who works for us or used to",
+      "told_apart_by": ["full_name", "staff_no"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "staff_no": {"kind": "text", "meaning": "The staff number on the payslip."},
+        "full_name": {"kind": "person name", "meaning": "First name and family name. Two people can have the same name."},
+        "job": {
+          "kind": "fixed values",
+          "meaning": "What the person does here.",
+          "values": {
+            "director": "director",
+            "manager": "manager",
+            "sales rep": "sales rep",
+            "buyer": "buyer",
+            "driver": "driver",
+            "picker": "picker",
+            "accountant": "accountant",
+            "customer service": "customer service"
+          }
+        },
+        "warehouse_id": {"kind": "link", "meaning": "The warehouse the person works at.", "empty_means": "works at the head office"},
+        "reports_to_id": {"kind": "link", "meaning": "The person's boss, who is an employee too.", "empty_means": "there is nobody above this person"},
+        "hired_on": {"kind": "date", "meaning": "The first day of work."},
+        "left_on": {"kind": "date", "meaning": "The last day of work.", "empty_means": "still works here"}
+      }
+    },
+    "supplier": {
+      "one_row_is": "one company we buy goods from, or used to",
+      "told_apart_by": ["name"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "supplier_no": {"kind": "text", "meaning": "Our number for the supplier."},
+        "name": {"kind": "text", "meaning": "The name of the company."},
+        "country": {
+          "kind": "fixed values",
+          "meaning": "The country the supplier is based in.",
+          "values": {
+            "IE": "Ireland",
+            "IT": "Italy",
+            "ES": "Spain",
+            "FR": "France",
+            "DE": "Germany",
+            "NL": "the Netherlands"
+          }
+        },
+        "contact_name": {"kind": "person name", "meaning": "The person we talk to at the supplier."},
+        "payment_days": {"kind": "whole number", "meaning": "How many days the supplier gives us to pay an invoice."},
+        "lead_days": {"kind": "whole number", "meaning": "How many days the supplier says it takes from our order until the goods arrive."},
+        "min_order_value": {"kind": "money", "meaning": "The smallest order the supplier accepts.", "empty_means": "there is no minimum"},
+        "active": {"kind": "yes or no", "meaning": "Whether we still buy from this supplier."}
+      }
+    },
+    "product": {
+      "one_row_is": "one product in one pack size",
+      "told_apart_by": ["name", "pack_size"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "sku": {"kind": "text", "meaning": "The article number."},
+        "name": {"kind": "text", "meaning": "What the product is called. The same product in another pack size has the same name and a row of its own."},
+        "pack_size": {"kind": "text", "meaning": "What is in one pack, such as 6 x 0.75 l. A pack is the unit we buy, store and sell."},
+        "category": {
+          "kind": "fixed values",
+          "meaning": "The group the product belongs to.",
+          "values": {
+            "wine": "wine",
+            "beer": "beer",
+            "spirits": "spirits",
+            "soft drinks": "soft drinks",
+            "dairy": "dairy",
+            "meat and fish": "meat and fish",
+            "frozen": "frozen",
+            "dry goods": "dry goods",
+            "oil and vinegar": "oil and vinegar",
+            "coffee and tea": "coffee and tea"
+          }
+        },
+        "storage": {
+          "kind": "fixed values",
+          "meaning": "How the product has to be stored.",
+          "values": {
+            "A": "at room temperature",
+            "C": "chilled",
+            "F": "frozen"
+          }
+        },
+        "supplier_id": {"kind": "link", "meaning": "The supplier we buy the product from.", "empty_means": "no supplier has been chosen yet"},
+        "purchase_price": {"kind": "money", "meaning": "What we pay the supplier for one pack today. For a product we have stopped selling it is the last price we paid.", "empty_means": "no price has been agreed with a supplier yet"},
+        "list_price": {"kind": "money", "meaning": "What a customer pays for one pack today, before any discount.", "empty_means": "we have not set a price yet"},
+        "weight_kg": {"kind": "number", "meaning": "What one pack weighs in kilos, packaging included."},
+        "alcohol_pct": {"kind": "number", "meaning": "How much alcohol is in it, in percent by volume.", "empty_means": "there is no alcohol in it"},
+        "organic": {"kind": "yes or no", "meaning": "Whether the product is certified organic."},
+        "introduced_on": {"kind": "date", "meaning": "The day we started to sell it.", "empty_means": "it is not on sale yet"},
+        "discontinued_on": {"kind": "date", "meaning": "The last day it was on sale. There can still be leftovers in stock.", "empty_means": "it has not been taken off the range"}
+      }
+    },
+    "stock_level": {
+      "one_row_is": "one product in one warehouse that keeps it",
+      "told_apart_by": ["product_id", "warehouse_id"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "product_id": {"kind": "link", "meaning": "The product."},
+        "warehouse_id": {"kind": "link", "meaning": "The warehouse."},
+        "on_hand": {"kind": "whole number", "meaning": "How many packs are in this warehouse now."},
+        "reorder_point": {"kind": "whole number", "meaning": "When fewer packs than this are left in the warehouse, it is time to order again.", "empty_means": "no such level has been set for this product here"},
+        "last_counted_on": {"kind": "date", "meaning": "The day somebody last counted the packs by hand.", "empty_means": "it has never been counted here"}
+      }
+    },
+    "customer": {
+      "one_row_is": "one restaurant, hotel or shop that has or had an account with us",
+      "told_apart_by": ["name", "city"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "customer_no": {"kind": "text", "meaning": "The customer number on our invoices."},
+        "name": {"kind": "text", "meaning": "The name of the place. Two places in different towns can have the same name and have nothing to do with each other."},
+        "customer_type": {
+          "kind": "fixed values",
+          "meaning": "What kind of place it is.",
+          "values": {
+            "restaurant": "restaurant",
+            "hotel": "hotel",
+            "shop": "shop"
+          }
+        },
+        "city": {"kind": "text", "meaning": "The town the place is in."},
+        "account_manager_id": {"kind": "link", "meaning": "The sales rep who looks after this customer.", "empty_means": "nobody looks after this customer"},
+        "credit_limit": {"kind": "money", "meaning": "The most the customer may owe us at any time.", "empty_means": "no limit has been agreed"},
+        "payment_days": {"kind": "whole number", "meaning": "How many days after the invoice date the customer has to pay."},
+        "customer_since": {"kind": "date", "meaning": "The day the account was opened."},
+        "closed_on": {"kind": "date", "meaning": "The day the account was closed. From then on the place is no longer a customer.", "empty_means": "still a customer"}
+      }
+    },
+    "sales_order": {
+      "one_row_is": "one order a customer placed with us",
+      "told_apart_by": ["order_no"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "order_no": {"kind": "text", "meaning": "The order number the customer gets."},
+        "customer_id": {"kind": "link", "meaning": "The customer who placed the order."},
+        "warehouse_id": {"kind": "link", "meaning": "The warehouse the order is delivered from."},
+        "channel": {
+          "kind": "fixed values",
+          "meaning": "How the order came in.",
+          "values": {
+            "phone": "by phone",
+            "web": "through the web shop",
+            "visit": "given to a sales rep on a visit"
+          }
+        },
+        "taken_by_id": {"kind": "link", "meaning": "The employee who wrote the order down.", "empty_means": "nobody did, the customer typed it into the web shop"},
+        "ordered_on": {"kind": "date", "meaning": "The day the customer placed the order."},
+        "wanted_on": {"kind": "date", "meaning": "The day the customer asked us to deliver."},
+        "driver_id": {"kind": "link", "meaning": "The driver who delivers or delivered the order.", "empty_means": "no driver has been given this order"},
+        "delivered_on": {"kind": "date", "meaning": "The day the goods reached the customer. An order is always delivered in one go.", "empty_means": "it has not been delivered"},
+        "status": {
+          "kind": "fixed values",
+          "meaning": "Where the order stands.",
+          "values": {
+            "N": "new, nothing has been packed yet",
+            "P": "packed, but not delivered yet",
+            "D": "delivered",
+            "X": "cancelled"
+          }
+        }
+      }
+    },
+    "sales_order_line": {
+      "one_row_is": "one product on one customer order",
+      "told_apart_by": ["sales_order_id", "line_no"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "sales_order_id": {"kind": "link", "meaning": "The order this line belongs to."},
+        "line_no": {"kind": "whole number", "meaning": "The position on the order, starting with 1."},
+        "product_id": {"kind": "link", "meaning": "The product ordered."},
+        "qty": {"kind": "whole number", "meaning": "How many packs were ordered."},
+        "unit_price": {"kind": "money", "meaning": "The price of one pack on the day of the order, before the discount on this line."},
+        "discount_pct": {"kind": "number", "meaning": "The discount on this line, in percent of the price.", "empty_means": "no discount was given"}
+      }
+    },
+    "invoice": {
+      "one_row_is": "one invoice to a customer, always for one delivered order",
+      "told_apart_by": ["invoice_no"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "invoice_no": {"kind": "text", "meaning": "The number printed on the invoice."},
+        "sales_order_id": {"kind": "link", "meaning": "The order the invoice is for."},
+        "issued_on": {"kind": "date", "meaning": "The invoice date."},
+        "due_on": {"kind": "date", "meaning": "The last day on which the customer can pay in time."},
+        "amount": {"kind": "money", "meaning": "What the customer has to pay: the sum of the lines of the order, after discount. Like every amount here it is without VAT."},
+        "reminders": {"kind": "whole number", "meaning": "How many reminders to pay we have sent for this invoice."}
+      }
+    },
+    "payment": {
+      "one_row_is": "one amount of money that came in from a customer",
+      "told_apart_by": ["receipt_no"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "receipt_no": {"kind": "text", "meaning": "The number under which the payment is booked."},
+        "customer_id": {"kind": "link", "meaning": "The customer who paid."},
+        "invoice_id": {"kind": "link", "meaning": "The invoice the money is for. One invoice can be paid in several parts.", "empty_means": "we do not know yet which invoice it is for"},
+        "received_on": {"kind": "date", "meaning": "The day the money came in."},
+        "amount": {"kind": "money", "meaning": "How much came in."},
+        "method": {
+          "kind": "fixed values",
+          "meaning": "How the customer paid.",
+          "values": {
+            "transfer": "transfer",
+            "direct debit": "direct debit",
+            "card": "card",
+            "cash": "cash"
+          }
+        }
+      }
+    },
+    "purchase_order": {
+      "one_row_is": "one order we placed with a supplier",
+      "told_apart_by": ["po_no"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "po_no": {"kind": "text", "meaning": "Our order number."},
+        "supplier_id": {"kind": "link", "meaning": "The supplier we ordered from."},
+        "warehouse_id": {"kind": "link", "meaning": "The warehouse the goods are sent to."},
+        "buyer_id": {"kind": "link", "meaning": "The employee who placed the order."},
+        "ordered_on": {"kind": "date", "meaning": "The day we placed the order."},
+        "expected_on": {"kind": "date", "meaning": "The day the supplier promised to deliver.", "empty_means": "the supplier has not named a day yet"},
+        "received_on": {"kind": "date", "meaning": "The day the goods arrived.", "empty_means": "nothing has arrived"},
+        "status": {
+          "kind": "fixed values",
+          "meaning": "Where the order stands.",
+          "values": {
+            "O": "open, we are waiting for the goods",
+            "R": "received",
+            "X": "cancelled"
+          }
+        }
+      }
+    },
+    "purchase_order_line": {
+      "one_row_is": "one product on one order to a supplier",
+      "told_apart_by": ["purchase_order_id", "line_no"],
+      "columns": {
+        "id": {"kind": "row id"},
+        "purchase_order_id": {"kind": "link", "meaning": "The order this line belongs to."},
+        "line_no": {"kind": "whole number", "meaning": "The position on the order, starting with 1."},
+        "product_id": {"kind": "link", "meaning": "The product we ordered."},
+        "qty": {"kind": "whole number", "meaning": "How many packs we ordered."},
+        "unit_cost": {"kind": "money", "meaning": "What one pack costs us on this order."},
+        "qty_received": {"kind": "whole number", "meaning": "How many packs arrived. It can be fewer than we ordered.", "empty_means": "nothing has arrived"}
+      }
+    }
+  }
+}
